@@ -5,7 +5,7 @@
      armed     6/6 hit. Still green, coals at the floor, 10× waiting in the bar
      live      3 games at 10×. Red room, fire below
      cold      the fire has gone out
-     cooldown  one normal green game with a ghost of the 10×
+     cooldown  one normal green game; the bar is back to normal
    No attribute = today's game, untouched. Remove this file and its <link>
    to remove the look entirely.
 
@@ -37,15 +37,14 @@
 .fv-right b { font-size: 34px; line-height: 1; letter-spacing: 1px; text-shadow: 0 0 18px rgba(255, 140, 50, 0.75); }
 .fv-right span { display: none; font: 500 8px/1 var(--font-sans); letter-spacing: 1.6px; color: rgba(255, 207, 135, 0.8); white-space: nowrap; }
 
-[data-fever="armed"] .fv-right, [data-fever="live"] .fv-right, [data-fever="cooldown"] .fv-right { display: flex; }
-[data-fever="armed"] .jackpot-banner__right, [data-fever="live"] .jackpot-banner__right, [data-fever="cooldown"] .jackpot-banner__right,
+[data-fever="armed"] .fv-right, [data-fever="live"] .fv-right { display: flex; }
+[data-fever="armed"] .jackpot-banner__right, [data-fever="live"] .jackpot-banner__right,
 [data-fever="live"] .jackpot-banner__live, [data-fever="cold"] .jackpot-banner__live { visibility: hidden; }
 [data-fever="armed"] .fv-right b { font-size: 27px; animation: fvGlow 2.5s ease-in-out infinite; }
 [data-fever="armed"] .fv-right span { display: block; }
 [data-fever="live"] .fv-left { display: flex; }
 [data-fever="live"] .fv-right b { animation: fvGlow 2.5s ease-in-out infinite; }
 @keyframes fvGlow { 0%, 100% { opacity: 0.86; transform: scale(1); } 50% { opacity: 1; transform: scale(1.04); } }
-[data-fever="cooldown"] .fv-right b { color: rgba(255, 255, 255, 0.16); text-shadow: none; }
 
 [data-fever="live"] #jackpot-banner { background: linear-gradient(180deg, rgba(24, 3, 4, 0.98) 0%, rgba(15, 1, 2, 0.95) 100%); }
 [data-fever="cold"] #jackpot-banner { background: linear-gradient(180deg, rgba(8, 9, 8, 0.98) 0%, rgba(4, 5, 4, 0.96) 100%); }

@@ -541,13 +541,6 @@ export function initResult() {
         drawAreaEl.innerHTML = _buildDrawProgressHTML(gameDrawIndex, nearMissData, drawn);
         actionsEl.style.display = 'none';
 
-        // The one game after FEVER: every win shows what it would have paid
-        const note = drawAreaEl.querySelector('.draw-progress__near-miss');
-        if (fv?.phase === 'cooldown' && note && (prize.entries > 0 || prize.money > 0)) {
-          const was = (prize.entries || prize.money) * CONFIG.FEVER.MULTIPLIER;
-          note.innerHTML = `In fever, this paid <strong>${prize.money > 0 ? _fmtMoneyWhole(was) : was}</strong>.`;
-        }
-
         const _tryAdvance = () => {
           const overlayOpen = document.querySelector('.wallet-panel--visible') ||
                               document.getElementById('fire-dev-panel');

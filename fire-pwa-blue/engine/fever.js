@@ -3,7 +3,7 @@
 //
 //   6/6 on any draw  → armed:    the rest of that game is normal
 //   next game        → live:     3 games, every reward pays 10×
-//   after those      → cooldown: one normal game that remembers FEVER
+//   after those      → cooldown: one normal game; the player sees nothing special
 //   after that       → null:     the normal game
 //
 // A 6/6 while armed or live pays, but does not stack, extend or refresh.
