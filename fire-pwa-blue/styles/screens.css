@@ -208,7 +208,9 @@
   font-style: italic;
   color: var(--plat);
   text-align: center;
+  text-wrap: balance;
   line-height: 1.55;
+  padding: 0 28px;
   margin-bottom: var(--s10);
   opacity: 0;
 }
@@ -293,6 +295,9 @@
   letter-spacing: 5px;
   color: var(--gold);
   text-transform: uppercase;
+  text-align: center;
+  text-wrap: balance;
+  padding: 0 var(--s4);
   opacity: 0;
   animation: fadeIn 0.4s var(--ease-out) 0.2s both;
 }
