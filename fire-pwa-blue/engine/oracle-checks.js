@@ -17,8 +17,8 @@ const PROMISE = /\b(guarantee\w*|destined|certain\w*|almost there|so close|one m
 const WARNING = /\b(don't expect|expect (little|less|nothing|much)|brace|prepare\w*|ready|beware|careful|are you sure)\b/i;
 const BEGGING = /\b(come back|come again|stay with me|don't go|will you (stay|return|come|be back)|play again)\b/i;
 const COLD = /\b(did you (really )?think|rude of you|complain\w*|serves you|told you so|your fault|hand you)\b/i;
-const PET_NAME = /\b(child|dear|darling|friend|sweet\w*|my love)\b/i;
-const CLOCK = /\b(tonight|midnight|this (morning|afternoon|evening)|today)\b/i; // anyone can check a clock
+const PET_NAME = /\b(child|dear|darling|friend|sweet\w*|my love|dear hearts?|(clever|naughty|silly|poor) (thing|one|you))\b/i;
+const CLOCK = /\b(tonight|midnight|this (morning|afternoon)|evenings?|today)\b/i; // anyone can check a clock
 
 const words = (text) => text.trim().split(/\s+/).length;
 
@@ -73,8 +73,8 @@ export function whyNot(text, slot, plan) {
 // Headlines and buttons. Read by everyone, so the strictest rule: mood only, whatever the moment.
 export function whyNotTitle(text, isButton = false) {
   if (typeof text !== 'string' || !text.trim()) return 'empty';
-  const line = text.replace(/’/g, "'").trim(), long = isButton ? 20 : 26;
-  if (!/^[a-z ,'-]+$/i.test(line)) return 'odd characters';
+  const line = text.replace(/’/g, "'").trim(), long = isButton ? 20 : 28;
+  if (!(isButton ? /^[a-z ,'-]+$/i : /^[a-z ,'?-]+$/i).test(line)) return 'odd characters';
   if (line.length > long || words(line) > 5 || words(line) < 2) return 'wrong length';
   for (const [why, rule] of [['counts', COUNT], ['spells out a number', BALLS], ['says how it is going', OUTCOME], ['promises something', PROMISE], ['sounds like a warning', WARNING], ['names a time of day', CLOCK], ['pet name', PET_NAME], ['asks the player to stay', BEGGING]]) {
     if (rule.test(line)) return why;

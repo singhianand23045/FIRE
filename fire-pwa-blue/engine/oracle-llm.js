@@ -61,7 +61,7 @@ export function screenLines(lines, plan, alreadySaid = () => false, onRefuse = n
     out[slot] = {
       beat: allowed.includes(beat) ? beat : undefined,
       text: keep('line', line, (t) => whyNot(t, slot, plan)),
-      title: keep(slot === 'next' ? 'button' : 'title', title, (t) => whyNotTitle(t, slot === 'next')),
+      title: keep(slot === 'next' ? 'button' : 'title', String(title ?? '').replace(slot === 'next' ? /[.?!…]+$/ : /[.!…]+$/, ''), (t) => whyNotTitle(t, slot === 'next')),
     };
   }
   return out;
