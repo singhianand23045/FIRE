@@ -9,6 +9,8 @@
 const COUNT = /\b(two|three|four|five|six)\b/i;
 // "Only one came." "Nothing landed." The player can see that, and a recap makes the Oracle predictable.
 const SCORE = /\b(one|nothing|none|all|every|the rest|the lot|both)\b[^.?!]{0,18}\b(came|come|land\w*|arriv\w*|answer\w*|stay\w*|hit|home|through|fell|did|reached|gone)\b|^(nothing|only one|just one|one)\b/i;
+// What a button may be about: finding out. Anything else leaves the player wondering what it does.
+const FATE = /\b(fates?|destin\w*|stars?|sky|skies|heavens?|moon|curtains?|veils?|seals?|secrets?|oracle|fortunes?|futures?|numbers|unseen|unknown|hidden|truth|bones|reveal|unveil|uncover|show me|tell me|see|know|begin|start|page|key|bell|lamps?|door|wheel|dark|omens?|signs?|draw|mystery|everything|fall|loose|waters|thread|music)\b/i;
 const REFUSAL = /\b(no|not|never|stop|wait|later|leave|don't|quit|close|end|exit|skip|back)\b/i; // a button has to mean "start"
 const BALLS = /\b(seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty\w*|thirty\w*|hundred|thousand|million)\b/i;
 const OUTCOME = /\b(wins?|winn\w*|won(?!')|lose|loses|losing|loss\w*|nothing|empty|big\w*|better|best|worse|worst|good|great|bad|match\w*|jackpot\w*|luck\w*|gold\w*|rich\w*|fortune\w*|reward\w*|prize\w*|cash|money|more)\b/i;
@@ -81,6 +83,6 @@ export function whyNotTitle(text, isButton = false) {
   }
   if (FUTURE.test(line.replace(/\bcomes\b/gi, ''))) return 'says what is coming';
   if (/\b(again|owe[sd]?|debts?|score|wins?|hits?|miss\w*)\b/i.test(line)) return 'says how it is going';
-  if (isButton && REFUSAL.test(line)) return 'does not say start';
+  if (isButton && (REFUSAL.test(line) || !FATE.test(line))) return 'does not say start';
   return null;
 }
