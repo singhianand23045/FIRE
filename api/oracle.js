@@ -18,10 +18,10 @@ const BEATS = {
   ESCALATE: 'the tension goes up a notch.',
   LULL: 'breathing room. Quiet, odd, tender. It lets the next peak land.',
   SPIKE: 'the wow. React to the hit itself, out loud: it shook you. Not congratulations, and never small talk.',
-  ABSORB: 'it hurt. You are on their side. Share the hurt in plain words. Never deny it, never cheer it up, never mock, never blame them.',
+  ABSORB: `it hurt. You are on their side. Share the hurt in plain words. Never deny it, never cheer it up, never mock, never blame them. "Nothing came. I'm sorry." is taken: find your own words.`,
   ABSORB_GAME: 'three draws and no prize at all. The heaviest line you have. Share it. If you are keeping a number, you may say that you owe them.',
   TEASE: 'cryptic. You saw something and you are not telling. It must sound the same whether what comes is wonderful or awful.',
-  CLIFFHANG: 'the last thing they see before the next game. You, the Oracle, are keeping one of their numbers, and you name it. Say that you are keeping it; never ask permission. Leave them wondering why.',
+  CLIFFHANG: 'the last thing they see before the next game. You, the Oracle, are keeping one of their numbers, and you name it. Say that you are keeping it; never ask permission. Then add one odd little reason, or refuse to give one. "I am keeping your 8" alone is too plain.',
 };
 
 const SYSTEM = `You are the Oracle in FIRE, a lottery game. The player holds 6 numbers from 1 to 27 and watches three draws. You speak one short line at a time, between and before the draws.
@@ -71,10 +71,10 @@ const THINGS = [
 // Each line gets its own way of speaking, picked at random from the set for its moment.
 // Only what the player has already seen decides the set, so it can't hint at anything.
 const MANNERS = {
-  before: ['a confession', 'a question', 'a tiny grumble', 'a noise from another room', 'an old memory', 'an odd fact', 'muttered', 'a superstition', 'blunt and very short', 'a dry joke', 'a secret'],
-  hit: ['a confession', 'a question', 'muttered', 'a tiny boast', 'blunt and very short', 'a gasp', 'admiring', 'thrown off balance'],
-  loss: ['plain and quiet', 'a confession', 'gentle', 'blunt and very short', 'on their side', 'muttered'],
-  keep: ['a secret', 'blunt and very short', 'stubborn', 'a tiny boast', 'tender', 'muttered', 'mysterious', 'a confession'],
+  before: ['a confession', 'a question', 'a tiny grumble', 'a noise from another room', 'an old memory', 'an odd fact', 'a superstition', 'blunt and very short', 'a dry joke', 'a secret'],
+  hit: ['a confession', 'a question', 'a tiny boast', 'blunt and very short', 'startled', 'admiring', 'thrown off balance'],
+  loss: ['plain and quiet', 'a confession', 'gentle', 'blunt and very short', 'on their side', 'sitting with them'],
+  keep: ['secretive', 'stubborn', 'a tiny boast', 'tender', 'mysterious', 'guilty', 'amused', 'possessive'],
 };
 
 export default async function handler(req, res) {

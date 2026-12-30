@@ -54,10 +54,13 @@ export function whyNot(text, slot, plan) {
   if (PROMISE.test(line)) return 'promises something';
   if (BEGGING.test(line)) return 'asks the player to stay';
   if (PET_NAME.test(line)) return 'pet name';
+  if (/\bmutter\w*|\bthe Oracle\b/i.test(line)) return 'stage direction';
   if (count !== null && COLD.test(line)) return 'cold';
   if (CLOCK.test(line)) return 'names a time of day';
+  if (count !== null && /\bagain\b/i.test(line) && !plan.counts.slice(0, draw - 1).includes(count)) return 'nothing happened again';
   if (count !== null && count < 6 && /\b(all (six|of them)|every (single )?one of|the lot)\b/i.test(line)) return 'claims all six';
-  if (count > 0 && /\b(nothing|none|empty)\b/i.test(line)) return 'denies a match';
+  const wonNothing = slot === 'after3' && plan.counts.every((c) => c < 2); // "nothing" is then true of the prize
+  if (count > 0 && !wonNothing && /\b(nothing|none|empty)\b/i.test(line)) return 'denies a match';
   if (/\b(owe[sd]?|owing|debts?)\b/i.test(line)) {
     // Only the Oracle can owe, only when the game is over, and only if it then pays by keeping a number.
     if (!/\b(I owe|my debt)\b/i.test(line) || slot !== 'after3' || !plan.kept) return 'owes what it cannot pay';

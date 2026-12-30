@@ -62,7 +62,9 @@ function directBeats(counts, { firstGame, kept, played }) {
     const [ifBetter, ifNot] = CONFIG.ORACLE.TEASE_ODDS[firstGame ? 'first' : 'later'][d];
     if (chance(better ? ifBetter : ifNot)) beats[`open${d}`] = ['TEASE'];
     else if (!silent && d > played && chance(CONFIG.ORACLE.SILENCE_ODDS)) { beats[`open${d}`] = ['SILENCE']; silent = true; }
-    else beats[`open${d}`] = ['ESCALATE', 'LULL'];
+    // Rolled here and not picked by the LLM: it knows the next draw, and its pick gave that away.
+    // This looks only at the draw the player has just seen. A hit is followed by breathing room more often.
+    else beats[`open${d}`] = [chance(CONFIG.ORACLE.LULL_ODDS[counts[d - 2] >= 3 ? 'afterHit' : 'otherwise']) ? 'LULL' : 'ESCALATE'];
   });
 
   if (kept) beats.keep = ['CLIFFHANG'];
