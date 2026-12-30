@@ -10,6 +10,10 @@ import { getState, updateState } from '../core/state.js';
 // ── Internal refs ─────────────────────────────────────────────
 let _amountEl = null;
 let _updateTimer = null;
+let _view = (amount) => amount; // what the bar shows for a jackpot; null = leave it alone for now
+
+// FEVER shows the jackpot at what 6/6 really pays (10×).
+export function setJackpotView(fn) { _view = fn; }
 
 // ── Formatting ────────────────────────────────────────────────
 function formatJackpot(amount) {
@@ -18,11 +22,12 @@ function formatJackpot(amount) {
 
 // ── Display update ────────────────────────────────────────────
 function _updateDisplay(amount, isIncrease) {
-  if (!_amountEl) return;
+  const shown = _view(amount);
+  if (!_amountEl || shown === null) return;
 
   // Digit roll animation
   _amountEl.classList.add('jackpot-amount--rolling');
-  _amountEl.textContent = formatJackpot(amount);
+  _amountEl.textContent = formatJackpot(shown);
   setTimeout(() => {
     _amountEl.classList.remove('jackpot-amount--rolling');
   }, 400);

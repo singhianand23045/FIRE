@@ -29,6 +29,8 @@ const PRECACHE_ASSETS = [
   '/engine/economy.js',
   '/engine/oracle.js',
   '/engine/audio.js',
+  '/engine/fever.js',
+  '/engine/fever-audio.js',
 
   // Screens
   '/screens/splash.js',
@@ -47,12 +49,18 @@ const PRECACHE_ASSETS = [
   '/components/toast.js',
   '/components/jackpot-banner.js',
   '/components/user-avatar.js',
+  '/components/fever.js',
+  '/components/fever-fire.js',
+  '/components/fever-stage.js',
+  '/components/fever-hud.js',
 
   // Styles
   '/styles/tokens.css',
   '/styles/animations.css',
   '/styles/screens.css',
   '/styles/components.css',
+  '/styles/active-play.css',
+  '/styles/fever.css',
 
   // Fonts (self-hosted — added in Phase 1 build step)
   '/assets/fonts/CormorantGaramond-Light.woff2',

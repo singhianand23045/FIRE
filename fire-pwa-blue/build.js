@@ -49,6 +49,7 @@ const bundledPrecache = `const PRECACHE_ASSETS = [
   '/styles/screens.css',
   '/styles/components.css',
   '/styles/active-play.css',
+  '/styles/fever.css',
 
   // Fonts
   '/assets/fonts/CormorantGaramond-Light.woff2',

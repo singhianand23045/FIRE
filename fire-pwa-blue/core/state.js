@@ -45,6 +45,9 @@ function defaultState() {
     gameResults: [],       // results for current game's draws
     gameActive: false,
 
+    // ── FEVER (10× mode) ───────────────────────────────────
+    fever: null,           // { phase, game, cash, wonCash, wonEntries } — see engine/fever.js
+
     // ── Jackpot (Phase 3) ──────────────────────────────────
     jackpot: 1000,         // cached from Firebase, fallback to CONFIG.JACKPOT_BASE
 

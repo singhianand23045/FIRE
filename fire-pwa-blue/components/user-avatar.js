@@ -15,6 +15,23 @@ import { clearWhispers } from '../components/toast.js';
 let _btn = null;
 let _panel = null;
 let _overlay = null;
+let _held = null;   // FEVER: the number the counter is holding, or null to follow the balance
+let _rollId = 0;
+
+// FEVER: keep the counter still until the 10× has hit the win, then count up to the balance.
+export function holdEntries() { _rollId++; _held = getState().entries ?? 0; }
+export function releaseEntries(ms = 0) {
+  if (_held === null) return;
+  const id = ++_rollId, from = _held, t0 = performance.now();
+  const step = (t) => {
+    if (id !== _rollId) return;
+    const p = ms ? Math.min(1, Math.max(0, (t - t0) / ms)) : 1, to = getState().entries ?? 0;
+    _held = p < 1 ? Math.round(from + (to - from) * (1 - (1 - p) * (1 - p))) : null;
+    _updateAvatarBtn();
+    if (p < 1) requestAnimationFrame(step);
+  };
+  step(t0);
+}
 
 // ── Init ──────────────────────────────────────────────────────
 export function initUserAvatar() {
@@ -165,8 +182,8 @@ function _avatarSVG(size, stroke) {
 
 // ── Update avatar button icon ─────────────────────────────────
 function _updateAvatarBtn() {
-  const state = getState();
-  const entries = state.entries ?? 0;
+  const count = _held ?? getState().entries ?? 0;
+  const entries = CONFIG.FEVER?.ENABLED ? count.toLocaleString('en-US') : count; // FEVER runs into the thousands
   _btn.innerHTML = `
     <div class="user-avatar-btn__label">ENTRIES</div>
     <div class="user-avatar-btn__value">${entries}</div>

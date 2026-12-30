@@ -69,6 +69,22 @@ export const CONFIG = {
   JACKPOT_CAP: 9999999,
   JACKPOT_PER_USER: 1,            // added per live concurrent user
 
+  // ── FEVER (10× mode) ───────────────────────────────────────
+  // A 6/6 makes the next 3 games pay 10× on entries, cash and jackpot.
+  // REVERSIBILITY: ENABLED=false is exactly the green game. Anyone in the
+  // middle of FEVER goes back to normal and keeps what they won.
+  // Rules: engine/fever.js. Look and sound: components/fever*.js, styles/fever.css.
+  FEVER: {
+    ENABLED: true,
+    MULTIPLIER: 10,           // the bar and the ball say "10×": change those too if this changes
+    GAMES: 3,
+    ARMED_PAUSE_MS: 4000,     // result pause while a winner waits for FEVER to start
+    DRAW_PAUSE_MS: 3200,      // result pause in FEVER when nothing was won
+    PRIZE_PAUSE_MS: 2200,     // result pause after a win has been hit by the 10×
+    NEXT_GAME_SECS: 3,        // countdown between FEVER games
+    BRIDGE_MS: 4500,          // between-games screen in FEVER
+  },
+
   // ── Streak ─────────────────────────────────────────────────
   STREAK_WIN_THRESHOLD: 3,        // matches needed to count as a win draw
 

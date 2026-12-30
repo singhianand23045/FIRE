@@ -9,6 +9,7 @@
 import { getState, updateState } from '../core/state.js';
 import { goto } from '../core/router.js';
 import { CONFIG } from '../config.js';
+import { scoreDraw } from '../engine/draw.js';
 
 let _panel = null;
 let _tapCount = 0;
@@ -64,6 +65,9 @@ function toggleDevPanel() {
         <button class="dev-panel__action-btn" id="dev-set-streak-5">Set Streak 5</button>
         <button class="dev-panel__action-btn" id="dev-reset-draws">Reset Draw Count</button>
         <button class="dev-panel__action-btn" id="dev-add-shield">Give Shield</button>
+        <button class="dev-panel__action-btn" id="dev-fever-start">Start FEVER</button>
+        <button class="dev-panel__action-btn" id="dev-fever-last">Last FEVER draw</button>
+        <button class="dev-panel__action-btn" id="dev-fever-clear">Clear FEVER</button>
       </div>
 
       <div class="dev-panel__note">Tap Oracle eye 5× fast to close</div>
@@ -105,6 +109,22 @@ function toggleDevPanel() {
     updateState({ streakShieldActive: true });
     _refreshState();
   });
+
+  // FEVER shortcuts
+  const jumpTo = (partial) => {
+    updateState(partial);
+    _panel.remove(); _panel = null;
+    goto('first-reveal');
+  };
+  const live = (game) => ({ phase: 'live', game, cash: getState().jackpot, wonCash: 0, wonEntries: 0 });
+  document.getElementById('dev-fever-start').addEventListener('click', () => jumpTo({ fever: live(1), gameActive: false }));
+  document.getElementById('dev-fever-last').addEventListener('click', () => {
+    const numbers = getState().currentNumbers;
+    const past = [3, 2].map((n) => ({ ...scoreDraw(numbers, _constructForcedDraw(numbers, n), 0, 1), playerNumbers: numbers }));
+    // pendingDeclaration makes the number screen keep these numbers, so the board lines up
+    jumpTo({ fever: live(3), gameActive: true, gameDrawIndex: 2, gameResults: past, pendingDeclaration: { kind: 'dev' } });
+  });
+  document.getElementById('dev-fever-clear').addEventListener('click', () => jumpTo({ fever: null }));
 }
 
 // ── Force next draw to produce exactly N matches ──────────────
@@ -116,6 +136,11 @@ function _forceNextDraw(matchCount) {
 // ── Export: check if dev override is set ─────────────────────
 export function getDevForceMatches() {
   const state = getState();
+  // ?fever=N test link: 6/6 on draw N of the first game
+  if (state._devFeverDraw && state._devFeverDraw === (state.gameDrawIndex || 0) + 1) {
+    updateState({ _devFeverDraw: null });
+    return 6;
+  }
   if (state._devForceMatches !== undefined && state._devForceMatches !== null) {
     const n = state._devForceMatches;
     updateState({ _devForceMatches: null }); // consume once

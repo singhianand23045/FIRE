@@ -1,0 +1,165 @@
+/* ─────────────────────────────────────────────────────────────
+   FEVER mode — the green game, lit by fire
+
+   Everything hangs off <html data-fever="…">:
+     armed     6/6 hit. Still green, coals at the floor, 10× waiting in the bar
+     live      3 games at 10×. Red room, fire below
+     cold      the fire has gone out
+     cooldown  one normal green game with a ghost of the 10×
+   No attribute = today's game, untouched. Remove this file and its <link>
+   to remove the look entirely.
+
+   Same type, same balls, same layout as the green game. Only the light changes.
+   ───────────────────────────────────────────────────────────── */
+
+:root { --fv-gold: #ffcf87; --fv-ember: #ff8a3c; }
+
+/* ── The fire, behind every screen ────────────────────────── */
+.fv-fire { position: absolute; inset: 0; display: none; pointer-events: none; }
+[data-fever] .fv-fire, .fv-lit .fv-fire { display: block; }
+.fv-fire > * { position: absolute; inset: 0; width: 100%; height: 100%; }
+.fv-fire__green { background: radial-gradient(ellipse at 50% 30%, #3A6022 0%, #1C3610 65%); }
+[data-fever="live"] .no-gl .fv-fire__green { background: radial-gradient(ellipse 120% 80% at 50% 104%, #d8481c 0%, #8e150d 38%, #3a0608 80%); } /* no graphics chip: still a red room */
+.fv-gone { visibility: hidden; }
+.fv-busy .user-avatar-btn { pointer-events: none; }
+[data-fever] .screen, .fv-lit .screen { background: none !important; }
+[data-fever="live"] .screen::after, [data-fever="cold"] .screen::after { opacity: 0; }
+
+/* ── Jackpot bar ──────────────────────────────────────────── */
+.fv-left, .fv-right { position: absolute; display: none; flex-direction: column; }
+.fv-left { left: var(--s5); gap: 8px; align-items: flex-start; }
+.fv-left__name { display: flex; align-items: center; gap: 7px; font: 500 11.5px/1 var(--font-sans); letter-spacing: 3.8px; color: var(--fv-gold); }
+.fv-left__name i { width: 7.6px; height: 7.6px; border-radius: 50%; background: var(--fv-ember); box-shadow: 0 0 10px var(--fv-ember); animation: livePulse 1.5s ease-in-out infinite; }
+.fv-left .draw-progress__dots { padding-left: 1px; }
+.fv-left__game { font: 500 8px/1 var(--font-sans); letter-spacing: 1.6px; color: rgba(255, 226, 206, 0.6); white-space: nowrap; min-height: 8px; }
+.fv-right { right: var(--s5); align-items: center; gap: 5px; min-width: 52px; }
+.fv-right b, .fv-line b { font-family: var(--font-serif); font-variant-numeric: lining-nums; font-weight: 400; color: var(--fv-gold); }
+.fv-right b { font-size: 34px; line-height: 1; letter-spacing: 1px; text-shadow: 0 0 18px rgba(255, 140, 50, 0.75); }
+.fv-right span { display: none; font: 500 8px/1 var(--font-sans); letter-spacing: 1.6px; color: rgba(255, 207, 135, 0.8); white-space: nowrap; }
+
+[data-fever="armed"] .fv-right, [data-fever="live"] .fv-right, [data-fever="cooldown"] .fv-right { display: flex; }
+[data-fever="armed"] .jackpot-banner__right, [data-fever="live"] .jackpot-banner__right, [data-fever="cooldown"] .jackpot-banner__right,
+[data-fever="live"] .jackpot-banner__live, [data-fever="cold"] .jackpot-banner__live { visibility: hidden; }
+[data-fever="armed"] .fv-right b { font-size: 27px; animation: fvGlow 2.5s ease-in-out infinite; }
+[data-fever="armed"] .fv-right span { display: block; }
+[data-fever="live"] .fv-left { display: flex; }
+[data-fever="live"] .fv-right b { animation: fvGlow 2.5s ease-in-out infinite; }
+@keyframes fvGlow { 0%, 100% { opacity: 0.86; transform: scale(1); } 50% { opacity: 1; transform: scale(1.04); } }
+[data-fever="cooldown"] .fv-right b { color: rgba(255, 255, 255, 0.16); text-shadow: none; }
+
+[data-fever="live"] #jackpot-banner { background: linear-gradient(180deg, rgba(24, 3, 4, 0.98) 0%, rgba(15, 1, 2, 0.95) 100%); }
+[data-fever="cold"] #jackpot-banner { background: linear-gradient(180deg, rgba(8, 9, 8, 0.98) 0%, rgba(4, 5, 4, 0.96) 100%); }
+[data-fever] #jackpot-banner { transition: background 0.8s ease; }
+[data-fever="live"] .jackpot-banner__amount {
+  font-size: 48px; font-variant-numeric: lining-nums; letter-spacing: 1px;
+  background-image: linear-gradient(90deg, #ffb765 0%, #ffe3b0 25%, #fff 48%, #fff 52%, #ffe3b0 75%, #ffb765 100%);
+}
+[data-fever="cold"] .jackpot-banner__amount { font-size: 48px; font-variant-numeric: lining-nums; letter-spacing: 1px; opacity: 0.55; }
+[data-fever="live"] .jackpot-banner__label { font-size: 13px; letter-spacing: 7px; margin-bottom: 6px; color: rgba(255, 220, 190, 0.5); }
+[data-fever="cold"] .jackpot-banner__label { font-size: 13px; letter-spacing: 7px; margin-bottom: 6px; }
+[data-fever="live"] .jackpot-banner__glow-line { background: linear-gradient(90deg, transparent, #ff8a3c, #ffe3b0, #ff8a3c, transparent); }
+
+[data-fever="live"] { --bg3: #4a0a08; --bg4: #6b120c; } /* the match flash starts from these; green would show */
+[data-fever="cold"] { --bg3: #1c1c1c; }
+
+/* ── Same balls, firelight from below ─────────────────────── */
+[data-fever="live"] .num-ball--player {
+  background-color: rgba(34, 4, 4, 0.55);
+  box-shadow: 0 0 12px rgba(255, 190, 130, 0.16), inset 0 -9px 14px -4px rgba(255, 112, 36, 0.42);
+}
+[data-fever="live"] .num-ball--draw {
+  background-color: rgba(24, 2, 3, 0.74);
+  border-color: rgba(255, 226, 206, 0.36);
+  box-shadow: inset 0 -9px 14px -5px rgba(255, 112, 36, 0.34);
+}
+[data-fever="live"] {
+  --color-d2: #ff9d1f; --color-d2-bright: #ffb84d; --color-d2-dim: rgba(255, 157, 31, 0.20); --color-d2-glow: rgba(255, 157, 31, 0.40);
+  --color-d2-grad: linear-gradient(135deg, #ffc765 0%, #ff9d1f 55%, #ffb84d 100%);
+  --match-glow-d2: 0 0 24px rgba(255, 170, 50, 0.70), 0 0 48px rgba(255, 140, 30, 0.30);
+}
+[data-fever="live"] .num-ball--player.is-matched-d1 { background: var(--color-d1-dim); box-shadow: var(--match-glow-d1); }
+[data-fever="live"] .num-ball--player.is-matched-d2 { background: var(--color-d2-dim); box-shadow: var(--match-glow-d2); }
+[data-fever="live"] .num-ball--player.is-matched-d3 { background: var(--color-d3-dim); box-shadow: var(--match-glow-d3); }
+[data-fever="live"] .num-ball--player.is-matched-d1.is-matched-d2 { background: linear-gradient(135deg, var(--color-d1-dim), var(--color-d2-dim)); box-shadow: var(--match-glow-d1), var(--match-glow-d2); }
+[data-fever="live"] .num-ball--player.is-matched-d1.is-matched-d3 { background: linear-gradient(135deg, var(--color-d1-dim), var(--color-d3-dim)); box-shadow: var(--match-glow-d1), var(--match-glow-d3); }
+[data-fever="live"] .num-ball--player.is-matched-d2.is-matched-d3 { background: linear-gradient(135deg, var(--color-d2-dim), var(--color-d3-dim)); box-shadow: var(--match-glow-d2), var(--match-glow-d3); }
+[data-fever="live"] .num-ball--draw.is-hit-d1 { background: var(--color-d1-grad); box-shadow: 0 0 40px var(--color-d1-glow); }
+[data-fever="live"] .num-ball--draw.is-hit-d2 { background: var(--color-d2-grad); box-shadow: 0 0 40px var(--color-d2-glow); }
+[data-fever="live"] .num-ball--draw.is-hit-d3 { background: var(--color-d3-grad); box-shadow: 0 0 40px var(--color-d3-glow); }
+[data-fever="live"] .again-btn { color: #6d0c08; }
+[data-fever="live"] .user-avatar-btn, [data-fever="live"] .fv-cash { background: rgba(26, 3, 4, 0.85); }
+[data-fever="cold"] .user-avatar-btn, [data-fever="cold"] .fv-cash { background: rgba(8, 9, 8, 0.85); }
+[data-fever="live"] .wallet-panel { background: #2a0606; }
+
+/* ── The Oracle's orb, molten ─────────────────────────────── */
+[data-fever] .oracle-eye stop, .is-molten stop { transition: stop-color 1.4s ease; }
+[data-fever="live"] .oracle-eye linearGradient, .is-molten { --m: 1; }
+[data-fever="live"] .oracle-eye radialGradient:first-child stop:nth-child(2), .is-molten radialGradient:first-child stop:nth-child(2) { stop-color: #fff0c4; }
+[data-fever="live"] .oracle-eye radialGradient:first-child stop:nth-child(3), .is-molten radialGradient:first-child stop:nth-child(3) { stop-color: #ffa63d; }
+[data-fever="live"] .oracle-eye radialGradient:first-child stop:nth-child(4), .is-molten radialGradient:first-child stop:nth-child(4) { stop-color: #cc3407; }
+[data-fever="live"] .oracle-eye radialGradient:first-child stop:nth-child(5), .is-molten radialGradient:first-child stop:nth-child(5) { stop-color: #5a0a03; }
+[data-fever] .oracle-eye__orb, .is-molten .oracle-eye__orb { transition: filter 1.4s ease; }
+[data-fever="live"] .oracle-eye__orb, .is-molten .oracle-eye__orb { filter: drop-shadow(0 0 22px rgba(255, 120, 30, 0.75)); }
+
+/* ── A FEVER win on the result screen ─────────────────────── */
+.result__score.fv-paid { font-size: min(84px, calc(170vw / var(--n, 1))); font-variant-numeric: lining-nums; transition: color 0.8s ease, text-shadow 0.8s ease; }
+.result__score.is-hot { color: #ffe6b8; text-shadow: 0 0 34px rgba(255, 150, 50, 0.85), 0 0 90px rgba(255, 90, 20, 0.6); }
+/* A FEVER win: small, then hit by the 10x ball. The fixed height keeps the lines below still. */
+.result__score.fv-win { height: 96px; display: flex; align-items: center; justify-content: center; font-size: 52px; font-variant-numeric: lining-nums; white-space: nowrap; }
+.result__score.fv-win.is-hot { font-size: min(104px, calc(187vw / var(--n, 1))); } /* --n = characters: +$1,000 stays on screen even at the top of the bounce */
+.fv-ball {
+  position: fixed; z-index: 5200; pointer-events: none; font-size: 60px; width: 1em; height: 1em; border-radius: 50%;
+  display: flex; align-items: center; justify-content: center; color: #4d0406;
+  background: radial-gradient(circle at 36% 28%, #fffdf3 0%, #ffe7b0 18%, #ffb545 48%, #f2601c 78%, #c9270d 100%);
+  box-shadow: 0 0 0.22em rgba(255, 190, 90, 0.75), 0 0 0.6em rgba(255, 90, 30, 0.55);
+}
+.fv-ball > span { font: 600 0.4em/1 var(--font-sans); letter-spacing: -0.04em; }
+[data-fever="live"] .result__score-sub { min-height: 36px; display: flex; align-items: center; gap: 6px; color: rgba(255, 238, 222, 0.8); }
+
+/* ── Cash won in FEVER ────────────────────────────────────── */
+.fv-cash {
+  position: fixed; z-index: 999; display: none; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+  top: calc(var(--safe-top) + var(--jackpot-bar-height) + var(--s3)); left: var(--s5);
+  min-width: 60px; height: 48px; padding: 0 12px; border-radius: var(--r-md);
+  border: 1px solid rgba(255, 207, 135, 0.7); color: var(--fv-gold);
+  box-shadow: 0 0 18px rgba(255, 150, 60, 0.3); font-variant-numeric: lining-nums;
+}
+[data-fever="live"] .fv-cash.is-on, [data-fever="cold"] .fv-cash.is-on { display: flex; animation: fadeIn 0.6s ease both; }
+/* The stacked board needs the room: never cover a ball. */
+body:has(#screen-bridge.screen--active) .fv-cash.is-on { display: none; }
+@media (max-height: 760px) { body:has(#screen-reveal.screen--active) .fv-cash.is-on { display: none; } }
+
+/* ── The moments ──────────────────────────────────────────── */
+.fv-stage { position: absolute; inset: 0; z-index: 900; display: none; flex-direction: column; align-items: center; justify-content: center; text-align: center; pointer-events: none; padding-top: var(--jackpot-bar-height); }
+.fv-stage.is-on { display: flex; }
+.fv-stage--unlock { padding-top: 0; padding-bottom: 12vh; }
+.fv-stage--enter { padding-top: 0; padding-bottom: 12vh; }
+.fv-stage--enter::before { content: ''; position: absolute; inset: 0; background: radial-gradient(ellipse 78% 24% at 50% 44%, rgba(38, 0, 0, 0.78) 0%, rgba(38, 0, 0, 0.45) 55%, transparent 100%); animation: fadeIn 0.9s ease both; }
+.fv-stage > * { position: relative; }
+.fv-stage--exit { padding-bottom: 14vh; }
+.fv-orb { margin-bottom: 26px; }
+.fv-word { display: flex; justify-content: center; font: 300 min(18vw, 72px)/1 var(--font-serif); color: #fff; }
+.fv-word span { width: 0.86em; text-align: center; text-shadow: 0 0 30px rgba(255, 150, 60, 0.95), 0 0 90px rgba(255, 80, 10, 0.75); }
+.fv-line { margin-top: 20px; font: 300 26px/1.2 var(--font-serif); font-style: italic; color: rgba(255, 246, 236, 0.92); text-shadow: 0 1px 14px rgba(60, 0, 0, 0.6); }
+.fv-line b { font-style: normal; font-size: 40px; margin-left: 4px; text-shadow: 0 0 20px rgba(255, 140, 50, 0.9); }
+.fv-next { margin-top: 34px; display: flex; flex-direction: column; align-items: center; gap: 16px; font: 500 13px/1.3 var(--font-sans); letter-spacing: 4px; text-indent: 4px; color: var(--fv-gold); }
+.fv-next .draw-progress__dots { gap: 14px; }
+.fv-stage--unlock .draw-progress__dot { width: 11px; height: 11px; transition: all 0.5s ease; }
+.fv-stage--unlock .draw-progress__dot--active { background: var(--fv-ember); box-shadow: 0 0 16px var(--fv-ember); }
+.fv-stage--exit .fv-word { font-size: min(13vw, 50px); }
+.fv-stage--exit .fv-word span { color: rgba(255, 255, 255, 0.34); text-shadow: none; }
+.fv-six { display: flex; gap: 8px; margin-top: 34px; }
+.fv-stage--exit .num-ball--player { background: rgba(255, 255, 255, 0.02); border-color: rgba(255, 255, 255, 0.3); color: rgba(255, 255, 255, 0.42); box-shadow: none; }
+.fv-stage--exit .num-ball--player.is-matched-d1 { background: var(--color-d1-dim); border-color: #fff; color: #fff; box-shadow: var(--match-glow-d1); }
+
+/* ── Number screen in FEVER: how many games are left, first ── */
+.fv-left-line { display: block; font-size: 38px; font-style: normal; line-height: 1.25; }
+
+@media (max-height: 700px) {
+  .fv-orb { margin-bottom: 14px; }
+  .fv-next { margin-top: 22px; }
+}
+@media (max-width: 379px) {
+  [data-fever="live"] .jackpot-banner__amount, [data-fever="cold"] .jackpot-banner__amount { font-size: 41px; }
+  .fv-left__name { letter-spacing: 2.6px; }
+}

@@ -15,6 +15,7 @@ import { QUOTES_OPENING } from '../data/quotes.js';
 import { canPlay, startGame, earnEntries } from '../engine/economy.js';
 import { CONFIG } from '../config.js';
 import { getOracleText, consumeOracleCache } from '../engine/oracle-llm.js';
+import { feverNumbers, feverTap } from '../components/fever.js';
 
 // Non-repeating picker
 const _usedQuotes = [];
@@ -244,6 +245,7 @@ export function initFirstReveal() {
     // Unlock audio on first user gesture (iOS requirement)
     unlockAudio();
     initAudio();
+    feverTap();
 
     haptic.medium();
     playTone('reveal');
@@ -341,6 +343,10 @@ export function initFirstReveal() {
       } else {
         quote.innerHTML = pickQuote().replace('\n', '<br>');
       }
+
+      // FEVER: how many games are left comes first
+      const feverLine = feverNumbers();
+      if (feverLine) quote.innerHTML = feverLine;
 
       // Re-read state after potential earnEntries mutation
       const freshState = getState();

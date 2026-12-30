@@ -197,8 +197,29 @@ export function evt_gameStarted() {
   fireEvent('game_started');
 }
 
-export function evt_gameCompleted(totalEntries, totalMoney) {
-  fireEvent('game_completed', { total_entries: totalEntries, total_money: totalMoney });
+export function evt_gameCompleted(totalEntries, totalMoney, gameNumber, firstSession, fever) {
+  fireEvent('game_completed', {
+    total_entries: totalEntries, total_money: totalMoney,
+    game_number: gameNumber, first_session: firstSession, fever,
+  });
+}
+
+// ── FEVER. The goal: fever_ended ÷ fever_started ≥ 80%. ──────
+export function evt_feverUnlocked(drawInGame) {
+  fireEvent('fever_unlocked', { draw_in_game: drawInGame });
+}
+
+export function evt_feverStarted() {
+  fireEvent('fever_started');
+}
+
+// feverDraw: 1–9. Shows where players drop out.
+export function evt_feverDraw(feverDraw, matchCount) {
+  fireEvent('fever_draw', { fever_draw: feverDraw, match_count: matchCount });
+}
+
+export function evt_feverEnded(entriesWon, cashWon) {
+  fireEvent('fever_ended', { entries_won: entriesWon, cash_won: cashWon });
 }
 
 export function evt_jackpotWon(amount, deviceId) {

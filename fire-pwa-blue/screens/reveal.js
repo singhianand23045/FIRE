@@ -26,6 +26,7 @@ import { getDevForceMatches, _constructForcedDraw } from './devmode.js';
 import { evt_drawResult } from '../core/analytics.js';
 import { getOracleText, getOracleParams, callOracle } from '../engine/oracle-llm.js';
 import { runSpinDraw } from './reveal-spin.js';
+import { feverDraw, feverMatch } from '../components/fever.js';
 
 // ── Non-repeating random picker ──────────────────────────────
 const _usedIndices = {};
@@ -111,6 +112,7 @@ export function initReveal() {
 
       const score = scoreDraw(numbers, drawn, 0, 1);
       const nearMiss = computeNearMisses(numbers, drawn);
+      feverDraw(gameDrawIdx, score.matchCount);
 
       // Fire LLM prefetch with CURRENT draw's data so result screen reads fresh, non-stale text.
       // Reveal animation gives ~20s runway for the request.
@@ -255,6 +257,7 @@ export function initReveal() {
 
           haptic.success();
           playTone('match', matchCountSoFar); // pitch rises with each match
+          feverMatch(matchCountSoFar);
 
           const dot = document.getElementById(`pdot-${i}`);
           if (dot) dot.classList.add('is-hit');

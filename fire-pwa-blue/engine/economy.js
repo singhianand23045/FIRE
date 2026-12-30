@@ -7,6 +7,7 @@
 import { CONFIG } from '../config.js';
 import { getState, updateState } from '../core/state.js';
 import { getDeviceId } from '../core/device.js';
+import { feverMultiplier } from './fever.js';
 
 // ── Firebase sync (fire-and-forget) ──────────────────────────
 function _syncToFirebase(deviceId, payload) {
@@ -35,25 +36,26 @@ const PRIZE_TABLE = [
 ];
 
 // ── calculatePrize ────────────────────────────────────────────
-export function calculatePrize(matchCount, jackpot) {
+// mult: 10 in FEVER, otherwise 1
+export function calculatePrize(matchCount, jackpot, mult = 1) {
   const idx = Math.max(0, Math.min(6, matchCount));
   const row = PRIZE_TABLE[idx];
 
   if (idx === 6) {
-    const jackpotValue = jackpot ?? CONFIG.JACKPOT_BASE;
+    const jackpotValue = (jackpot ?? CONFIG.JACKPOT_BASE) * mult;
     return { entries: 0, money: jackpotValue, label: 'JACKPOT!' };
   }
 
   if (row.money > 0) {
     return {
       entries: 0,
-      money: row.money,
-      label: `+$${row.money.toFixed(2)}`,
+      money: row.money * mult,
+      label: `+$${(row.money * mult).toFixed(2)}`,
     };
   }
 
   if (row.entries > 0) {
-    return { entries: row.entries, money: 0, label: `+${row.entries} entries` };
+    return { entries: row.entries * mult, money: 0, label: `+${row.entries * mult} entries` };
   }
 
   return { entries: 0, money: 0, label: 'No prize' };
@@ -137,7 +139,7 @@ export function earnMoney(amount, reason, matchCount) {
 
 // ── applyDrawPrize ────────────────────────────────────────────
 export function applyDrawPrize(matchCount, jackpot) {
-  const prize = calculatePrize(matchCount, jackpot);
+  const prize = calculatePrize(matchCount, jackpot, feverMultiplier());
   const { entries, money, label } = prize;
 
   if (entries > 0) {

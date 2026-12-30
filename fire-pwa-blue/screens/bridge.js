@@ -12,6 +12,7 @@ import { registerScreen, goto } from '../core/router.js';
 import { getState, updateState } from '../core/state.js';
 import { chooseDeclaration, executeDeclaration } from '../engine/declaration.js';
 import { classifyEngagement } from '../engine/adapt.js';
+import { isFeverLive } from '../engine/fever.js';
 import { BRIDGE_LABELS } from '../data/quotes.js';
 import { CONFIG } from '../config.js';
 
@@ -141,7 +142,7 @@ export function initBridge() {
         console.log(`[FIRE][Bridge] Declaration: ${kind} — "${line}" — numbers: ${nextNumbers.join(',')}`);
       }
 
-      const totalDwell = dwellMsForMood();
+      const totalDwell = isFeverLive() ? CONFIG.FEVER.BRIDGE_MS : dwellMsForMood();
       _advanceTimer = setTimeout(() => goto('first-reveal'), totalDwell);
 
       if (CONFIG.DEBUG) console.log(`[FIRE][Bridge] Dwell ${totalDwell}ms (mood: ${classifyEngagement()})`);

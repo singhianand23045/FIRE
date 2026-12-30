@@ -5,6 +5,7 @@
 
 import { CONFIG } from '../config.js';
 import { getState, updateState } from '../core/state.js';
+import { feverMultiplier } from './fever.js';
 
 // ── Daily check-in ───────────────────────────────────────────
 // Call once per app open (from boot sequence).
@@ -82,14 +83,15 @@ export async function processDrawStreak(isWin) {
     if (consecutive % 3 === 0) {
       hatTrickCount += 1;
       const { earnEntries } = await import('./economy.js');
-      await earnEntries(CONFIG.HATRICK_BONUS_ENTRIES, 'Hat-trick bonus');
+      const bonus = CONFIG.HATRICK_BONUS_ENTRIES * feverMultiplier(); // FEVER pays 10× here too
+      await earnEntries(bonus, 'Hat-trick bonus');
 
       if (CONFIG.DEBUG) {
-        console.log(`[FIRE][Streak] HAT-TRICK! 3 consecutive wins. Bonus: +${CONFIG.HATRICK_BONUS_ENTRIES} entries. Total hat-tricks: ${hatTrickCount}`);
+        console.log(`[FIRE][Streak] HAT-TRICK! 3 consecutive wins. Bonus: +${bonus} entries. Total hat-tricks: ${hatTrickCount}`);
       }
 
       updateState({ consecutiveWinDraws: consecutive, hatTrickCount });
-      return { hatTrick: true, hatTrickCount, consecutiveWinDraws: consecutive };
+      return { hatTrick: true, bonus, hatTrickCount, consecutiveWinDraws: consecutive };
     }
 
     updateState({ consecutiveWinDraws: consecutive, hatTrickCount });

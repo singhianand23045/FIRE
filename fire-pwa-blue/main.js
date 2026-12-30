@@ -16,6 +16,7 @@ import { initSoulProfile } from './screens/soul-profile.js';
 import { evt_firstOpen, evt_appOpen } from './core/analytics.js';
 import { initJackpotBanner } from './components/jackpot-banner.js';
 import { initUserAvatar } from './components/user-avatar.js';
+import { initFever } from './components/fever.js';
 import { processCheckIn } from './engine/streak.js';
 
 async function boot() {
@@ -48,6 +49,7 @@ async function boot() {
 
   initJackpotBanner();
   initUserAvatar();
+  initFever();
 
   initSplash();
   initFirstReveal();

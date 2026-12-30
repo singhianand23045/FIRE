@@ -51,6 +51,7 @@
   <link rel="stylesheet" href="/styles/screens.css">
   <link rel="stylesheet" href="/styles/components.css">
   <link rel="stylesheet" href="/styles/active-play.css">
+  <link rel="stylesheet" href="/styles/fever.css">
 
   <style>
     /* ── Global reset ───────────────────────────────────── */
@@ -209,6 +210,7 @@
     import { evt_firstOpen, evt_appOpen } from '/core/analytics.js';
     import { initJackpotBanner } from '/components/jackpot-banner.js';
     import { initUserAvatar } from '/components/user-avatar.js';
+    import { initFever } from '/components/fever.js';
     import { processCheckIn } from '/engine/streak.js';
 
     // ── Boot sequence ────────────────────────────────────
@@ -250,6 +252,7 @@
       // 7. Init UI components (jackpot banner + user avatar)
       initJackpotBanner();
       initUserAvatar();
+      initFever();
 
       // 8. Init all screens (register them with the router)
       initSplash();

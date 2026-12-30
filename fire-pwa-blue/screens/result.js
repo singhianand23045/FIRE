@@ -13,7 +13,7 @@ import { createOracleEye, setOracleEyeWin } from '../components/oracle-eye.js';
 import { haptic } from '../core/device.js';
 import { playTone } from '../engine/audio.js';
 import { whisper, clearWhispers } from '../components/toast.js';
-import { evt_replayTapped } from '../core/analytics.js';
+import { evt_replayTapped, evt_gameCompleted } from '../core/analytics.js';
 import { CONFIG } from '../config.js';
 import { syncPayoutToFirebase } from '../core/firebase.js';
 import { getDeviceId } from '../core/device.js';
@@ -21,6 +21,10 @@ import { attachDevTrigger } from './devmode.js';
 import { getAdaptiveResultParams } from '../engine/adapt.js';
 import { getOracleText, getOracleParams, callOracle, getCurrentMood, consumeOracleCache } from '../engine/oracle-llm.js';
 import { snapshotLastGame } from '../engine/declaration.js';
+import { recordFeverDraw } from '../engine/fever.js';
+import {
+  feverResultReset, feverJackpot, feverUnlock, feverGathers, feverEnter, feverPrize, feverExit, feverLeave,
+} from '../components/fever.js';
 import {
   MSGS_BLAZES, MSGS_TRIPLE, MSGS_BUILDING, MSGS_GATHERING,
   WHISPERS_AGAIN, WHISPERS_AGAIN_PASSIVE, WHISPERS_AGAIN_ACTIVE,
@@ -169,7 +173,7 @@ export function initResult() {
     clearTimeout(_autoTimer);
     _autoTimer = null;
     evt_replayTapped(getState().drawCount);
-    goto(getState().lastGameSnapshot ? 'bridge' : 'first-reveal');
+    goto(getState().lastGameSnapshot && !_feverOver ? 'bridge' : 'first-reveal');
   });
 
   // Build Oracle eye once, reuse
@@ -237,7 +241,7 @@ export function initResult() {
     let totalMoney = 0;
 
     const rows = gameResults.map((result, i) => {
-      const prize = calculatePrize(result.matchCount, jackpot);
+      const prize = result.paid || calculatePrize(result.matchCount, jackpot);
       if (prize.entries > 0) totalEntries += prize.entries;
       if (prize.money > 0) totalMoney = Math.round((totalMoney + prize.money) * 100) / 100;
 
@@ -296,6 +300,92 @@ export function initResult() {
     `;
   }
 
+  // ── Finish a game: snapshot for the bridge screen, close it, count it ──
+  function _finishGame(state, jackpot, fever) {
+    updateState({ lastGameSnapshot: snapshotLastGame(state) }); // before completeGame in case future changes clear results
+    completeGame();
+    if (CONFIG.DEBUG) console.log('[FIRE][Game] Game complete after 3 draws — snapshot taken');
+    const paid = (state.gameResults || []).map(r => r.paid || calculatePrize(r.matchCount, jackpot));
+    evt_gameCompleted(
+      paid.reduce((sum, p) => sum + p.entries, 0),
+      Math.round(paid.reduce((sum, p) => sum + p.money, 0) * 100) / 100,
+      Math.ceil(state.drawCount / 3), state.drawCount === state.sessionDrawCount, fever,
+    );
+  }
+
+  // ── FEVER: the results it takes over ────────────────────────
+  // The 6/6 that unlocks it, the last draw before it starts, and all nine of its own.
+  let _run = 0;            // goes up when the screen is left; anything still waiting stops
+  let _skip = null;        // set during a FEVER countdown: the button skips it
+  let _feverOver = false;  // the claim screen on show is the one that follows FEVER
+  const _pause = (ms) => new Promise(res => { const run = _run; setTimeout(() => { if (run === _run) res(); }, ms); });
+  const _overlayOpen = () => document.querySelector('.wallet-panel--visible') || document.getElementById('fire-dev-panel');
+  async function _whenClear() { while (_overlayOpen()) await _pause(400); }
+
+  function _countdown(label, secs) {
+    el.querySelector('#result-actions').style.display = '';
+    pickLink.style.display = 'none';
+    return new Promise(res => {
+      const run = _run;
+      let n = secs;
+      const finish = () => { _skip = null; clearTimeout(_autoTimer); if (run === _run) res(); };
+      const tick = () => {
+        if (!_overlayOpen()) {
+          if (n <= 0) { finish(); return; }
+          againBtn.textContent = label.replace('{n}', n--);
+        }
+        _autoTimer = setTimeout(tick, 1000);
+      };
+      _skip = finish;
+      tick();
+    });
+  }
+
+  async function _playFever(fv, prize, { matchCount, drawn, playerNumbers }, nearMissData) {
+    drawAreaEl.innerHTML = _buildDrawProgressHTML(fv.draw, nearMissData, drawn);
+    el.querySelector('#result-actions').style.display = 'none';
+    scoreSubEl.textContent = `${matchCount} ${matchCount === 1 ? 'Match' : 'Matches'}`;
+    if (matchCount === 6) tierLabelEl.textContent = '🌟 JACKPOT 🌟';
+
+    if (fv.justArmed) {
+      const note = drawAreaEl.querySelector('.draw-progress__near-miss');
+      if (note) note.textContent = 'It is yours.';
+      feverJackpot(scoreEl, prize.money);
+      await _pause(3600);
+      await _whenClear();
+      await feverUnlock({ screenEl: el, back: fv.last, onLit: () => goto('reveal') });
+      if (!fv.last) return;
+    }
+
+    if (fv.starts) {
+      if (!fv.justArmed && prize.label !== 'No prize') scoreSubEl.textContent += ` · ${prize.label}`; // still a normal prize
+      await _whenClear();
+      feverGathers();
+      await _countdown('FEVER IN {n}...', 3);
+      await feverEnter({ screenEl: el, onCovered: () => goto('first-reveal') });
+      return;
+    }
+
+    if (prize.entries > 0 || prize.money > 0) {
+      await _pause(150);
+      await feverPrize({ score: scoreEl, sub: scoreSubEl, matches: matchCount, prize, cashBefore: fv.cashBefore });
+      await _pause(CONFIG.FEVER.PRIZE_PAUSE_MS);
+    } else {
+      await _pause(CONFIG.FEVER.DRAW_PAUSE_MS);
+    }
+    await _whenClear();
+
+    if (fv.ends) {
+      await feverExit({ screenEl: el, numbers: playerNumbers, onDark: () => { _feverOver = true; _openClaimModal(fv.claim); } });
+    } else if (fv.last) {
+      await _countdown('NEXT IN {n}...', CONFIG.FEVER.NEXT_GAME_SECS);
+      evt_replayTapped(getState().drawCount);
+      goto('bridge');
+    } else {
+      goto('reveal');
+    }
+  }
+
   let _params = {};
   let _autoTimer = null;
   let _whisperTimers = [];
@@ -316,6 +406,7 @@ export function initResult() {
       // ── 1. Apply economy prize ──────────────────────────
       const state = getState();
       const jackpot = state.jackpot || CONFIG.JACKPOT_BASE;
+      feverResultReset(el, scoreEl);
       const prize = applyDrawPrize(matchCount, jackpot);
 
       if (CONFIG.DEBUG) {
@@ -325,6 +416,10 @@ export function initResult() {
       // ── 2. Process draw streak ──────────────────────────
       const streakResult = await processDrawStreak(isWin);
       const showHatTrick = streakResult?.hatTrick === true;
+
+      // ── FEVER: what this draw meant for it (null when switched off) ──
+      const fv = recordFeverDraw(matchCount, prize);
+      const feverOwns = !!fv && (fv.justArmed || fv.starts || fv.phase === 'live');
 
       // ── Oracle eye state ────────────────────────────────
       setOracleEyeWin(eye, matchCount >= 4);
@@ -378,14 +473,12 @@ export function initResult() {
       const mood = getCurrentMood();
       if (CONFIG.DEBUG) console.log(`[FIRE][Adapt] Result params — mood: ${mood}, engagement: ${adaptParams.engagement}, autoAdvance: ${adaptParams.autoAdvanceDelayMs}ms, countdown: ${adaptParams.newGameCountdownSecs}s, cta: "${adaptParams.ctaLabel}", source: ${llmParams ? 'LLM' : 'heuristic'}`);
 
-      if (gameDrawIndex >= 3) {
-        // Final draw — show game summary + NEW GAME button
-        // Snapshot last game BEFORE completeGame in case future changes clear results
-        const snapshot = snapshotLastGame(freshState);
-        updateState({ lastGameSnapshot: snapshot });
-        completeGame();
-        if (CONFIG.DEBUG) console.log('[FIRE][Game] Game complete after 3 draws — snapshot taken');
+      if (gameDrawIndex >= 3) _finishGame(freshState, jackpot, fv?.phase === 'live');
 
+      if (feverOwns) {
+        _playFever(fv, prize, score, nearMissData);
+      } else if (gameDrawIndex >= 3) {
+        // Final draw — show game summary + NEW GAME button
         drawAreaEl.innerHTML = _buildGameEndHTML(freshState.gameResults, jackpot);
         actionsEl.style.display = '';
         // pickLink hidden — users now discover number changing via swipe hint
@@ -393,7 +486,7 @@ export function initResult() {
 
         // Compute total cash won for claim modal trigger
         const totalMoneyWon = (freshState.gameResults || []).reduce((sum, r) => {
-          const p = calculatePrize(r.matchCount, jackpot);
+          const p = r.paid || calculatePrize(r.matchCount, jackpot);
           return p.money > 0 ? Math.round((sum + p.money) * 100) / 100 : sum;
         }, 0);
 
@@ -448,6 +541,13 @@ export function initResult() {
         drawAreaEl.innerHTML = _buildDrawProgressHTML(gameDrawIndex, nearMissData, drawn);
         actionsEl.style.display = 'none';
 
+        // The one game after FEVER: every win shows what it would have paid
+        const note = drawAreaEl.querySelector('.draw-progress__near-miss');
+        if (fv?.phase === 'cooldown' && note && (prize.entries > 0 || prize.money > 0)) {
+          const was = (prize.entries || prize.money) * CONFIG.FEVER.MULTIPLIER;
+          note.innerHTML = `In fever, this paid <strong>${prize.money > 0 ? _fmtMoneyWhole(was) : was}</strong>.`;
+        }
+
         const _tryAdvance = () => {
           const overlayOpen = document.querySelector('.wallet-panel--visible') ||
                               document.getElementById('fire-dev-panel');
@@ -458,13 +558,13 @@ export function initResult() {
             goto('reveal');
           }
         };
-        _autoTimer = setTimeout(_tryAdvance, adaptParams.autoAdvanceDelayMs);
+        _autoTimer = setTimeout(_tryAdvance, fv?.phase === 'armed' ? CONFIG.FEVER.ARMED_PAUSE_MS : adaptParams.autoAdvanceDelayMs);
       }
 
       // ── 5. Hat-trick badge ──────────────────────────────
-      if (showHatTrick) {
+      if (showHatTrick && !(fv && (fv.justArmed || fv.starts || fv.ends))) { // not over a FEVER moment
         _whisperTimers.push(setTimeout(() => {
-          if (currentScreen() === 'result' && !document.querySelector('.wallet-panel--visible')) whisper(`🎩 Hat-Trick! +${CONFIG.HATRICK_BONUS_ENTRIES} entries`, 4000);
+          if (currentScreen() === 'result' && !document.querySelector('.wallet-panel--visible')) whisper(`🎩 Hat-Trick! +${streakResult.bonus} entries`, 4000);
         }, 600));
       }
 
@@ -487,7 +587,7 @@ export function initResult() {
       }
 
       // ── Ritual invitation (only on final-draw summary) ───
-      if (gameDrawIndex >= 3 && freshState.ritualTriggered && !freshState.ritualComplete) {
+      if (gameDrawIndex >= 3 && freshState.ritualTriggered && !freshState.ritualComplete && !feverOwns) {
         ritualInviteEl.style.display = '';
         const llmRitualInvite = getOracleText('ritualInvite');
         ritualInviteEl.innerHTML = `
@@ -508,7 +608,7 @@ export function initResult() {
       const whisperPool = adaptParams.engagement === 'passive' ? WHISPERS_AGAIN_PASSIVE
                         : adaptParams.engagement === 'active'  ? WHISPERS_AGAIN_ACTIVE
                         : WHISPERS_AGAIN;
-      _whisperTimers.push(setTimeout(() => {
+      if (!feverOwns) _whisperTimers.push(setTimeout(() => {
         if (currentScreen() === 'result' && !document.querySelector('.wallet-panel--visible')) {
           whisper(pick(whisperPool, 'again'), 5000);
         }
@@ -541,6 +641,11 @@ export function initResult() {
         consumeOracleCache();
       }
 
+      _run++;
+      _skip = null;
+      _feverOver = false;
+      feverLeave();
+
       particlesEl.innerHTML = '';
       clearTimeout(_autoTimer);
       _autoTimer = null;
@@ -554,6 +659,7 @@ export function initResult() {
   // ── New Game button (draw 3 only) ────────────────────────
   againBtn.addEventListener('click', () => {
     haptic.medium();
+    if (_skip) { _skip(); return; } // a FEVER countdown
     evt_replayTapped(getState().drawCount);
     goto(getState().lastGameSnapshot ? 'bridge' : 'first-reveal');
   });
