@@ -6,6 +6,17 @@ Durable backlog. On-disk so it persists across sessions.
 
 ## Deferred features
 
+### Oracle Showman — how results are revealed
+The third Oracle role, after the Director and the Voice. It changes how a result is shown, never the result.
+- **Ideas so far:** the deciding ball falls last; a face-down ball carried into draw 4; a real pattern lit across the three draws; the Oracle breaking its own rules (later, once a player knows what normal looks like).
+- **Worth knowing:** balls always fall smallest to largest (`screens/reveal-spin.js`), and 38% of draws with 3+ matches end on a miss.
+- **Rule:** light, sound and touch may hint at what's coming (the gold glow is deliberate). The Oracle's words may only hint in ways that make sense afterwards.
+- **Why deferred:** Anand is taking it to its own thread.
+
+### Oracle Reader and LLM Conductor
+Reader: work out the player's state from how they play. Conductor: let the LLM set the pace.
+- **Why deferred:** the Reader needs recorded play data, which is in the cofounder's separate version. The Conductor stays rule-based for now.
+
 ### E2 — First-Reveal Morphs
 When a new game starts, briefly glow amber on the first-reveal screen for positions that were warm balls in the prior game, before new picks settle. A visual carry-over so the old game's identity doesn't vanish.
 - **Why deferred:** Bridge screen already carries forward past-game texture (R1 recap + R2 Oracle declaration). This is polish, not load-bearing.

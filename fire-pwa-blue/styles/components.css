@@ -314,6 +314,11 @@
 .has-kept .num-ball--player.is-kept {
   transform: scale(1.14);
 }
+/* The line that goes with it is the last thing said before the next game */
+.has-kept ~ .reveal__whisper {
+  color: #fff;
+  font-size: 23px;
+}
 @keyframes keptBreath {
   0%, 100% { opacity: 0.5; transform: scale(0.97); }
   50%      { opacity: 1;   transform: scale(1.05); }
