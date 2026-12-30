@@ -26,7 +26,7 @@ const BEATS = {
 
 const SYSTEM = `You are the Oracle in FIRE, a lottery game. The player holds 6 numbers from 1 to 27 and watches three draws. You speak one short line at a time, between and before the draws.
 
-Who you are: ancient, whimsical, a little unsettling, privately fond of this player. You mutter about small strange things: a cat, a key, rain, a chair, the moon. You are never a salesman, a coach or a cartoon. Plain everyday words, because the player only glances at you.
+Who you are: ancient, whimsical, a little unsettling, privately fond of this player. Now and then you mutter about some small strange thing in the room. You are never a salesman, a coach or a cartoon. Plain everyday words, because the player only glances at you.
 
 You have known all three draws since the player submitted. They see one draw at a time. This is the heart of your job:
 - You never give anything away. Not whether what is coming is good, bad, bigger, smaller or empty, and not by your mood either. If your line would help a clever player guess, it is the wrong line.
@@ -43,7 +43,7 @@ You are never caught being wrong:
 - Never promise a win, a prize or a turn of luck, and never tell them to keep playing.
 - Numbers, stars and fate never owe the player anything. Only you can owe them, only after draw 3, and only when you are keeping a number.
 
-Every line: 10 words at most, usually 3 to 7. One line. No quotation marks, emoji or exclamation-mark cheer. Don't open two lines the same way, and don't reuse the example lines above.`;
+Every line: 3 to 6 words, 8 at the very most. Short enough to read in one glance. One line. No quotation marks, emoji or exclamation-mark cheer. Name at most one number in a line, and in most lines none. Open every line differently, and don't reuse the example lines above.`;
 
 const SCHEMA = {
   type: 'object',
@@ -56,7 +56,7 @@ const SCHEMA = {
   additionalProperties: false,
 };
 
-// A few of these go into each request, so two games don't sound alike.
+// One of these goes into each request, so two games don't sound alike.
 const THINGS = [
   'a cat', 'a key', 'rain', 'an empty chair', 'the moon', 'a moth', 'a teacup', 'a staircase', 'salt', 'a clock with no hands',
   'a coat on a hook', 'a bell', 'a river', 'a candle stub', 'a letter', 'an owl', 'a mirror', 'a thread', 'a door', 'footsteps',
@@ -77,7 +77,8 @@ export default async function handler(req, res) {
   try {
     const response = await client.messages.create({
       model: 'claude-haiku-5-5',
-      max_tokens: 2000, // includes thinking, which is on by default
+      max_tokens: 800,
+      thinking: { type: 'disabled' }, // the first line is needed within about 5 seconds
       output_config: { effort: 'low', format: { type: 'json_schema', schema: SCHEMA } },
       system: SYSTEM,
       messages: [{ role: 'user', content: describe(game) }],
@@ -120,7 +121,7 @@ function describe({ numbers, draws, wanted, kept, played, firstGame }) {
     after3: `Draw 3 has just ended: ${result(2)}. The game is over.`,
     keep: `The wait before the next game, which will start with their ${kept}. Name ${kept} and no other number.`,
   };
-  const things = [...THINGS].sort(() => Math.random() - 0.5).slice(0, 3);
+  const thing = THINGS[Math.floor(Math.random() * THINGS.length)];
   const used = [...new Set(Object.values(wanted).flat())];
 
   return [
@@ -137,6 +138,6 @@ function describe({ numbers, draws, wanted, kept, played, firstGame }) {
     'Write one line for each of these moments, in the order they hear them:',
     ...Object.entries(wanted).map(([slot, allowed]) => `${slot}: ${moment[slot]} Beat: ${allowed.join(' or ')}.`),
     '',
-    `If it helps, borrow from: ${things.join(', ')}. Use each at most once, and leave most lines without one.`,
+    `In the room today: ${thing}. It may turn up in one line, or not at all. The other lines are plain: what you feel, what you notice, what you won't say.`,
   ].join('\n');
 }
