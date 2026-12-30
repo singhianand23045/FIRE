@@ -177,7 +177,7 @@ export function initReveal() {
       */
 
       // ── Header and the Oracle's line ──────────────────
-      headerEl.textContent = line ? (line.title || '\u00a0') : 'The Oracle Speaks';
+      headerEl.textContent = silent ? '\u00a0' : line?.title || 'The Oracle Speaks';
       whisperEl.textContent = line ? line.text : pickUnique(
         pickAdaptivePool(WHISPERS_OPENING, WHISPERS_OPENING_PASSIVE, WHISPERS_OPENING_ACTIVE),
         'opening',

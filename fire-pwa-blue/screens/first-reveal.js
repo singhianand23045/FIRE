@@ -338,7 +338,7 @@ export function initFirstReveal() {
         noEntriesMsg.style.display = 'none';
       }
 
-      const words = numberScreenWords(); // null in FEVER, or with the Oracle layer off
+      const words = numberScreenWords(); // null before a new player's first draw, in FEVER, or with the Oracle layer off
       quote.innerHTML = words?.text || pickQuote().replace('\n', '<br>');
       _btnLabel = (words?.title || 'Reveal my fate').toUpperCase();
       btn.innerHTML = `<div class="reveal-btn__glow"></div>${_btnLabel}`;

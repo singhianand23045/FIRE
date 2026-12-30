@@ -431,7 +431,7 @@ export function initResult() {
       const line = feverOwns ? null : oracleLine(`after${state.gameDrawIndex}`);
 
       // ── Headline ────────────────────────────────────────
-      tierLabelEl.textContent = line ? line.title : TIER_LABELS[tier] || 'The Oracle Speaks';
+      tierLabelEl.textContent = line?.title || TIER_LABELS[tier] || 'The Oracle Speaks';
 
       // ── Score number ────────────────────────────────────
       scoreEl.textContent = matchCount;

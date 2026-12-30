@@ -95,6 +95,9 @@ export const CONFIG = {
   // REVERSIBILITY: ENABLED=false goes back to the static lines, and no number is kept.
   ORACLE: {
     ENABLED: true,
+    // A new player's very first draw keeps the original button and headlines, so they
+    // learn what normal looks like. Everything changes from draw 2 on. false: it changes from the start.
+    FIRST_DRAW_ORIGINAL: true,
     // Chance of a TEASE before draws 2 and 3: [if that draw is better, if it isn't].
     // "Better" is 2 or more extra matches. Tuned so a tease comes true about half the time.
     TEASE_ODDS: {

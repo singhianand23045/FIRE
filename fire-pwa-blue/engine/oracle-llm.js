@@ -85,7 +85,7 @@ function remember(...texts) {
 }
 
 // ── The words for a moment ───────────────────────────────────
-// { beat, text, title } — all empty for SILENCE.
+// { beat, text, title } — all empty for SILENCE. No title: the screen shows its original headline.
 // null when the Oracle layer is off, FEVER is running, or this moment has no words.
 export function oracleLine(slot) {
   const plan = active(), allowed = plan?.beats[slot];
@@ -93,11 +93,12 @@ export function oracleLine(slot) {
   if (plan.said[slot]) return plan.said[slot];
 
   const llm = plan.lines[slot] || {};
+  const original = CONFIG.ORACLE.FIRST_DRAW_ORIGINAL && plan.firstGame && (slot === 'open1' || slot === 'after1');
   const beat = llm.beat || allowed[Math.floor(secureRandom() * allowed.length)];
   const line = beat === 'SILENCE' ? { beat, text: '', title: '' } : {
     beat,
     text: llm.text || writtenLine(beat, slot, plan, heard),
-    title: llm.title || pickFresh(slot === 'next' ? ORACLE_BUTTONS : ORACLE_TITLES[beat], heard),
+    title: original ? null : llm.title || pickFresh(slot === 'next' ? ORACLE_BUTTONS : ORACLE_TITLES[beat], heard),
   };
   updateState({ gamePlan: { ...plan, said: { ...plan.said, [slot]: line } } });
   remember(line.text, line.title);
@@ -108,7 +109,8 @@ export function oracleLine(slot) {
 // The greeting and the button on the number screen. The last game's request wrote them.
 export function numberScreenWords() {
   if (!CONFIG.ORACLE.ENABLED || isFeverLive()) return null;
-  const { gamePlan, gameActive, gameDrawIndex } = getState();
+  const { gamePlan, gameActive, gameDrawIndex, drawCount } = getState();
+  if (drawCount === 0 && CONFIG.ORACLE.FIRST_DRAW_ORIGINAL) return null;
   const words = gamePlan && !gameActive && gameDrawIndex >= 3 ? oracleLine('next') : null;
   if (words) return words;
   const title = pickFresh(ORACLE_BUTTONS, heard);
