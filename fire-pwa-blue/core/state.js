@@ -94,7 +94,7 @@ function defaultState() {
     // ── Oracle: the Director and the Voice ────────────────
     gamePlan: null,            // the three draws, a beat for each moment, the lines — see engine/game-plan.js
     keptNumber: null,          // the number the Oracle kept for the next game, until the player submits
-    oracleSaid: [],            // last 120 lines, headlines and buttons shown, so it doesn't repeat itself
+    oracleSaid: [],            // last 300 lines, headlines and buttons shown, so it doesn't repeat itself
 
     // No longer changes. dashboard.html still expects it.
     mood: 'casual',

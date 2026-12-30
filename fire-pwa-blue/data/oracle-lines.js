@@ -168,6 +168,8 @@ export const ORACLE_BUTTONS = [
   'Know my destiny', 'Open the curtains', 'Reveal my fate', 'Light the lamps', 'Turn the key', 'Wake the numbers', 'Ask the stars', 'Speak, Oracle',
   'Ring the bell', 'Lift the veil', 'Turn the page', 'Show me the sky', 'Cast the bones', 'Let them fall', 'Set them loose', 'Break the seal',
   'Stir the waters', 'Read my stars', 'Spin the heavens', 'Tell me everything', 'Knock on the door', 'Call the numbers', 'Follow the thread', 'Start the music',
+  'Read my fortune', 'Show me my future', 'Unveil my stars', 'Let the stars speak', 'Open the book', 'Name my fate', 'Part the clouds', 'Tempt the heavens',
+  'Uncover the unseen', 'Pull the dark aside', 'Face the unknown', 'Hear the prophecy', 'Read the signs', 'Set it in motion', 'Unlock the night', 'Summon the numbers',
 ];
 
 // The button that counts down to the next game

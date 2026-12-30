@@ -44,6 +44,12 @@ export function askOracle() {
     .catch((err) => { if (CONFIG.DEBUG) console.warn('[FIRE][Voice] No LLM lines this game:', err.message); });
 }
 
+// The LLM sometimes forgets the full stop. A line that breaks off mid-thought stays refused.
+const finish = (line) => {
+  const text = String(line ?? '').trim();
+  return /[a-z0-9]$/i.test(text) && !/\b(and|or|but|then|so|yet|because|if|when|that|the|an?|to|of|in|on|at|for|with|from|by|is|was|are|were|my|your|its|I|it's|I'd|I'll|nearly|almost|than|as)$/i.test(text) ? `${text}.` : text;
+};
+
 // Keep what fits its moment and passes every check. A line and its headline stand or fall separately.
 export function screenLines(lines, plan, alreadySaid = () => false, onRefuse = null) {
   const out = {}, used = new Set();
@@ -60,7 +66,7 @@ export function screenLines(lines, plan, alreadySaid = () => false, onRefuse = n
     };
     out[slot] = {
       beat: allowed.includes(beat) ? beat : undefined,
-      text: keep('line', line, (t) => whyNot(t, slot, plan)),
+      text: keep('line', finish(line), (t) => whyNot(t, slot, plan)),
       title: keep(slot === 'next' ? 'button' : 'title', String(title ?? '').replace(slot === 'next' ? /[.?!…]+$/ : /[.!…]+$/, ''), (t) => whyNotTitle(t, slot === 'next')),
     };
   }
@@ -75,7 +81,7 @@ export const writtenLine = (beat, slot, plan, alreadySaid = () => false) =>
   pickFresh(ORACLE_LINES[beat].map((l) => l.replace('{n}', plan.kept)).filter((l) => !whyNot(l, slot, plan)), alreadySaid);
 
 function remember(...texts) {
-  updateState({ oracleSaid: [...(getState().oracleSaid || []), ...texts.filter(Boolean)].slice(-120) });
+  updateState({ oracleSaid: [...(getState().oracleSaid || []), ...texts.filter(Boolean)].slice(-300) });
 }
 
 // ── The words for a moment ───────────────────────────────────

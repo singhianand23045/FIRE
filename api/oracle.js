@@ -77,6 +77,9 @@ const THINGS = [
   'a well', 'chalk', 'a loose button', 'the sea', 'a hinge', 'a borrowed book', 'a pear', 'a train far away', 'a ladder', 'bees',
 ];
 
+// The button starts with one of these, so it isn't "Read my fortune" every time.
+const VERBS = ['Open', 'Light', 'Turn', 'Ask', 'Call', 'Wake', 'Follow', 'Break', 'Lift', 'Unlock', 'Dare', 'Summon', 'Uncover', 'Show me', 'Tell me', 'Let', 'Read', 'Hear', 'Face', 'Unveil', 'Stir', 'Part', 'Name', 'Tempt'];
+
 // Each line gets its own way of speaking, picked at random from the set for its moment.
 // Only what the player has already seen decides the set, so it can't hint at anything.
 const MANNERS = {
@@ -136,6 +139,7 @@ function readGame(body) {
 function describe({ numbers, draws, wanted, kept, played, firstGame }) {
   const matched = draws.map((drawn) => numbers.filter((n) => drawn.includes(n)));
   const result = (i) => (matched[i].length ? `${matched[i].length} of 6 matched (${matched[i].join(', ')})` : 'none matched');
+  const verb = VERBS[Math.floor(Math.random() * VERBS.length)];
   const moment = {
     after1: `Draw 1 has just ended: ${result(0)}.`,
     open2: 'Draw 2 is about to start.',
@@ -143,7 +147,7 @@ function describe({ numbers, draws, wanted, kept, played, firstGame }) {
     open3: 'Draw 3 is about to start.',
     after3: `Draw 3 has just ended: ${result(2)}. The game is over.`,
     keep: `The wait before the next game, which will start with their ${kept}. In the line, name ${kept} and no other number.`,
-    next: 'The number screen of the next game. Here the title is the button they tap to start.',
+    next: `The number screen of the next game. Here the title is the button they tap to start, and it begins with "${verb}". The line is yours, not theirs.`,
   };
   const thing = THINGS[Math.floor(Math.random() * THINGS.length)];
   const left = Object.fromEntries(Object.entries(MANNERS).map(([k, list]) => [k, [...list].sort(() => Math.random() - 0.5)]));
