@@ -8,7 +8,7 @@
 import { CONFIG } from '../config.js';
 
 // ── Crypto-quality RNG ───────────────────────────────────────
-function secureRandom() {
+export function secureRandom() {
   const buf = new Uint32Array(1);
   crypto.getRandomValues(buf);
   return buf[0] / (0xFFFFFFFF + 1);
@@ -45,7 +45,7 @@ export function normalDraw() {
 // playerNumbers = the 6 numbers the player is holding.
 
 export function boostedDraw(playerNumbers, drawIndex) {
-  const targetOdds = CONFIG.BOOST_ODDS[drawIndex] ?? 0; // 0.90, 0.70, 0.50
+  const targetOdds = CONFIG.BOOST_ODDS[drawIndex] ?? 0;
   const shouldBoost = secureRandom() < targetOdds;
 
   if (!shouldBoost) {

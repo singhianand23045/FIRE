@@ -29,8 +29,9 @@ export const CONFIG = {
   DRAW_PICK_COUNT: 6,    // 6 numbers per draw
   BOOSTED_DRAWS: 3,      // first N draws use boosted RNG
 
-  // Boosted match probability targets (chance of 3+ matches)
-  BOOST_ODDS: [0.90, 0.70, 0.50],  // draw 1, 2, 3
+  // Boosted match probability targets (chance of 3+ matches): a good start, a dip, a big finish.
+  // Was [0.90, 0.70, 0.50]. The chance of cash over the whole game is the same either way.
+  BOOST_ODDS: [0.70, 0.50, 0.90],  // draw 1, 2, 3
 
   // ── Active Play (spin-the-ball draw interaction) ──────────
   // Cosmetic illusion-of-control over the draw. The number is ALWAYS
@@ -88,8 +89,28 @@ export const CONFIG = {
   // ── Streak ─────────────────────────────────────────────────
   STREAK_WIN_THRESHOLD: 3,        // matches needed to count as a win draw
 
-  // ── Oracle LLM ─────────────────────────────────────────────
+  // ── Oracle: the Director and the Voice ─────────────────────
+  // The Director (engine/game-plan.js) picks a beat for each moment of a game,
+  // the Voice (engine/oracle-llm.js, api/oracle.js) writes the line for it.
+  // REVERSIBILITY: ENABLED=false goes back to the static lines, and no number is kept.
+  ORACLE: {
+    ENABLED: true,
+    // Chance of a TEASE before draws 2 and 3: [if that draw is better, if it isn't].
+    // "Better" is 2 or more extra matches. Tuned so a tease comes true about half the time.
+    TEASE_ODDS: {
+      first: { 2: [0.60, 0.15], 3: [0.35, 0.25] },
+      later: { 2: [0.60, 0.15], 3: [0.60, 0.15] },
+    },
+    SILENCE_ODDS: 0.15,     // before draws 2 and 3, once a game at most
+    KEEP_ODDS: 0.5,         // the Oracle keeps a number: always in the first game, this often later
+    KEEP_REVEAL_MS: 700,    // between-games screen: a beat before the kept ball lights up
+  },
   ORACLE_API_URL: '/api/oracle',
+
+  // Between games: a tap goes straight on after this long. 0 switches it off.
+  BRIDGE_TAP_AFTER_MS: 3000,
+  // The cash form closes itself this long after the player submits. 0 switches it off.
+  CLAIM_CLOSE_MS: 2000,
 
   // ── Debug ──────────────────────────────────────────────────
   DEBUG: true,  // set false before production

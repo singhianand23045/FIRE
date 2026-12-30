@@ -14,7 +14,9 @@ import { evt_revealTapped } from '../core/analytics.js';
 import { QUOTES_OPENING } from '../data/quotes.js';
 import { canPlay, startGame, earnEntries } from '../engine/economy.js';
 import { CONFIG } from '../config.js';
-import { getOracleText, consumeOracleCache } from '../engine/oracle-llm.js';
+import { planGame, withKept } from '../engine/game-plan.js';
+import { askOracle } from '../engine/oracle-llm.js';
+import { isFeverLive } from '../engine/fever.js';
 import { feverNumbers, feverTap } from '../components/fever.js';
 
 // Non-repeating picker
@@ -190,6 +192,7 @@ export function initFirstReveal() {
     if (n < 1) n = CONFIG.DRAW_POOL_SIZE;
 
     ref.setNumber(n);
+    ball.classList.remove('is-kept'); // the player let go of the Oracle's number
     _swipeStartY = e.clientY;
     haptic.light();
     _pendingNumberChanges++;
@@ -198,14 +201,10 @@ export function initFirstReveal() {
     // ── Oracle reaction: shift one ball to the LEFT (once per draw)
     if (!_oracleReacted) {
       _oracleReacted = true;
-      let targetIdx;
-      if (i === 0) {
-        targetIdx = _numbers.length - 1;
-      } else {
-        const leftSlots = [];
-        for (let j = 0; j < i; j++) leftSlots.push(j);
-        targetIdx = leftSlots[Math.floor(Math.random() * leftSlots.length)];
-      }
+      // Never the ball it promised to keep.
+      const free = _ballRefs.map((_, j) => j).filter((j) => j !== i && !_ballRefs[j].el.classList.contains('is-kept'));
+      const leftSlots = free.filter((j) => j < i);
+      const targetIdx = leftSlots.length ? leftSlots[Math.floor(Math.random() * leftSlots.length)] : free[free.length - 1];
       const usedNums = new Set(_numbers);
       const candidates = oraclePick(getState().soulProfile);
       let newNum = candidates.find(num => !usedNums.has(num));
@@ -271,6 +270,10 @@ export function initFirstReveal() {
       startGame();
     }
 
+    // All three draws are decided now, and the Oracle hears about them.
+    planGame();
+    askOracle();
+
     goto('reveal');
   });
 
@@ -301,8 +304,7 @@ export function initFirstReveal() {
         btn.classList.remove('reveal-btn--disabled');
         noEntriesMsg.style.display = 'none';
       }
-      const llmCta = getOracleText('ctaLabel');
-      btn.innerHTML = `<div class="reveal-btn__glow"></div>${llmCta || 'REVEAL MY FATE'}`;
+      btn.innerHTML = `<div class="reveal-btn__glow"></div>REVEAL MY FATE`;
       updateState({ currentNumbers: _numbers });
     }
   }
@@ -334,15 +336,7 @@ export function initFirstReveal() {
         noEntriesMsg.style.display = 'none';
       }
 
-      // Opening quote — LLM-generated if available, else static pool
-      const llmQuote = getOracleText('openingQuote');
-      if (llmQuote) {
-        quote.innerHTML = llmQuote.replace('\n', '<br>');
-        consumeOracleCache();
-        if (CONFIG.DEBUG) console.log('[FIRE][Oracle] Using LLM opening quote');
-      } else {
-        quote.innerHTML = pickQuote().replace('\n', '<br>');
-      }
+      quote.innerHTML = pickQuote().replace('\n', '<br>');
 
       // FEVER: how many games are left comes first
       const feverLine = feverNumbers();
@@ -358,8 +352,11 @@ export function initFirstReveal() {
         updateState({ pendingDeclaration: null });
       } else {
         _numbers = oraclePick(freshState.soulProfile);
-        updateState({ currentNumbers: _numbers });
       }
+      // The Oracle keeps its promise, even after a reload
+      const kept = isFeverLive() ? null : freshState.keptNumber;
+      _numbers = withKept(_numbers, kept);
+      updateState({ currentNumbers: _numbers });
 
       // Show profile link once ritual is complete
       if (freshState.ritualComplete && freshState.soulProfile) {
@@ -379,6 +376,7 @@ export function initFirstReveal() {
         ball.className = `num-ball num-ball--lg num-ball--player anim-float delay-${i + 1}`;
         ball.textContent = n;
         ball.style.cursor = 'ns-resize';
+        if (n === kept) ball.classList.add('is-kept');
 
         _ballRefs[i] = {
           el: ball,

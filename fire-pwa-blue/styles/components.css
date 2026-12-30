@@ -289,6 +289,36 @@
   box-shadow: 0 0 28px var(--color-d2-glow), 0 0 28px var(--color-d3-glow);
 }
 
+/* The number the Oracle keeps: it breathes on the between-games screen while the
+   rest of the row steps back, and still breathes on the number screen that follows.
+   A ring on ::after, so match colors and the float animation stay as they are. */
+.num-ball--player.is-kept {
+  position: relative;
+}
+.num-ball--player.is-kept::after {
+  content: '';
+  position: absolute;
+  inset: -7px;
+  border-radius: 50%;
+  border: 2px solid rgba(255, 255, 255, 0.95);
+  box-shadow: 0 0 18px 4px rgba(255, 255, 255, 0.55), inset 0 0 10px rgba(255, 255, 255, 0.35);
+  pointer-events: none;
+  animation: keptBreath 2.4s ease-in-out infinite;
+}
+.has-kept .num-ball--player {
+  transition: opacity 0.9s ease, transform 0.9s var(--ease-out);
+}
+.has-kept .num-ball--player:not(.is-kept) {
+  opacity: 0.28;
+}
+.has-kept .num-ball--player.is-kept {
+  transform: scale(1.14);
+}
+@keyframes keptBreath {
+  0%, 100% { opacity: 0.5; transform: scale(0.97); }
+  50%      { opacity: 1;   transform: scale(1.05); }
+}
+
 /* Drawn balls */
 .num-ball--draw {
   background: rgba(10, 20, 8, 0.7);

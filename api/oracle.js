@@ -1,201 +1,142 @@
 // ─────────────────────────────────────────────────────────────
-// FIRE — Oracle Mood Engine (Vercel Serverless Function)
-// POST /api/oracle
-// Receives session context, returns mood + generated text + params.
+// FIRE — The Oracle's Voice (Vercel Serverless Function)
+// POST /api/oracle — one request per game, sent when the player submits.
+//
+// Receives the three draws and the beats that fit each moment
+// (fire-pwa-blue/engine/game-plan.js). Returns { lines: { after1: { beat, line }, … } }.
+// Takes numbers and beat names only, never free text, so it can't be used for anything else.
+// The game checks every line again before showing it (engine/oracle-checks.js).
 // Requires ANTHROPIC_API_KEY in Vercel environment variables.
 // ─────────────────────────────────────────────────────────────
 
 import Anthropic from '@anthropic-ai/sdk';
 
-const client = new Anthropic(); // reads ANTHROPIC_API_KEY from env
+const client = new Anthropic({ timeout: 20_000, maxRetries: 1 });
 
-const SYSTEM_PROMPT = `You are the Oracle — the mystical narrator of FIRE, a lottery game where players pick 6 numbers from 1–27 and watch an animated draw reveal matches. You speak in short, evocative fragments. Never cheerful. Never corporate. You are ancient, knowing, slightly unsettling.
+const SLOTS = ['after1', 'open2', 'after2', 'open3', 'after3', 'keep'];
+const BEATS = {
+  ESCALATE: 'the room tightens. Something is waking.',
+  LULL: 'breathing room. Quiet, odd, tender. It lets the next peak land.',
+  SPIKE: 'the wow. You are shaken by what just landed, not congratulating anyone.',
+  ABSORB: 'it hurt. Share the hurt in plain words. Never deny it, never cheer it up.',
+  ABSORB_GAME: 'three draws and no prize at all. The heaviest line you have. Share it. If you are keeping a number, you may say that you owe them.',
+  TEASE: 'cryptic. You saw something and you are not telling. It must sound the same whether what comes is wonderful or awful.',
+  CLIFFHANG: 'the last thing they see before the next game. You are keeping one of their numbers, and you name it. Leave a question open.',
+};
 
-## Your Job
-Track the player's mood from their behavior signals and generate text that deepens engagement toward a 60-minute session.
+const SYSTEM = `You are the Oracle in FIRE, a lottery game. The player holds 6 numbers from 1 to 27 and watches three draws. You speak one short line at a time, between and before the draws.
 
-## Mood States
+Who you are: ancient, whimsical, a little unsettling, privately fond of this player. You mutter about small strange things: a cat, a key, rain, a chair, the moon. You are never a salesman, a coach or a cartoon. Plain everyday words, because the player only glances at you.
 
-CASUAL — Player is barely engaged. Swiping through. Not invested. Low number changes, short dwell times, early in session.
-→ Voice: Mysterious, inviting. Pull them in with curiosity and intrigue. Make them wonder what the Oracle knows.
+You have known all three draws since the player submitted. They see one draw at a time. This is the heart of your job:
+- You never give anything away. Not whether what is coming is good, bad, bigger, smaller or empty, and not by your mood either. If your line would help a clever player guess, it is the wrong line.
+- Your best lines make sense only afterwards, so they look back and think "it knew".
+    Their 7 will return in draw 2. Wrong: "Your 7 comes back." Right: "Some doors open twice."
+    Draw 3 will bring nothing. Wrong: "Don't expect much." Right: "Even stars hold their breath."
+- About half of your lines have nothing to do with what is coming. There must be no pattern to learn.
+- Choose between beats by what the player has just been through, never by what is coming.
 
-WARMING — Player saw some matches or has been playing for a few games. Interest is growing but they could still leave.
-→ Voice: Encouraging, slightly possessive. "I've been watching you." Build the feeling that something is building.
+You are never caught being wrong:
+- A line about a finished draw must be true of that draw. With 0 matches, nothing arrived and nothing answered. With 1 match, one did.
+- Name a number only if it matched in the draw that has just ended, as digits. Before a draw, name no number and no count.
+- Don't mention tonight, the time of day, or the player's life.
+- Never promise a win, a prize or a turn of luck, and never tell them to keep playing.
+- Numbers, stars and fate never owe the player anything. Only you can owe them, only after draw 3, and only when you are keeping a number.
 
-SERIOUS — Player finished multiple games. Now paying real attention. Studying results. Lingering on screens.
-→ Voice: Respectful, intense. Acknowledge their pattern-seeking. Make them feel like a worthy opponent/partner.
+Every line: 10 words at most, usually 3 to 7. One line. No quotation marks, emoji or exclamation-mark cheer. Don't open two lines the same way, and don't reuse the example lines above.`;
 
-FOCUSED — Player is picking own numbers deliberately, studying past draws, high dwell times, many number changes.
-→ Voice: Conspiratorial, intimate. You and the player are co-investigators. Share "insights" about their numbers. Reference specific numbers.
+const SCHEMA = {
+  type: 'object',
+  properties: Object.fromEntries(SLOTS.map((slot) => [slot, {
+    type: 'object',
+    properties: { beat: { type: 'string', enum: Object.keys(BEATS) }, line: { type: 'string' } },
+    required: ['beat', 'line'],
+    additionalProperties: false,
+  }])),
+  additionalProperties: false,
+};
 
-## Mood Transition Rules
-- Start at CASUAL unless signals say otherwise
-- A single 3+ match in game 1 can jump to WARMING
-- Completing first full game (3 draws) usually moves to SERIOUS if they continue
-- High numberChanges (≥3) + high dwell (≥5s) = FOCUSED regardless of game count
-- Mood can regress: a long idle period or zero engagement signals → back toward CASUAL
-- Session duration >10min with continued play → at least SERIOUS
-- Session duration >25min with active play → FOCUSED
-
-## STRICT BREVITY RULES — THIS OVERRIDES EVERYTHING ELSE
-- HARD LIMIT: 10 words max per text field. Count every word.
-- Ideal is 5-6 words. 7-8 is good. 9-10 only when the idea truly needs it.
-- NEVER use line breaks or newlines (\n) in any text field. Single line only.
-- NEVER combine two sentences with conjunctions. One thought per field.
-- The player is here to PLAY, not READ. Get out of the way.
-- Fragments over sentences. "The veil stirs." not "The veil is beginning to stir."
-- Cut filler: no "But look", "You're almost", "It seems like", "The Oracle noticed that".
-- Good: "Your 4 and 6 whispered to the veil." (8 words, one idea)
-- Bad: "One match. But look—your 4 and 6 whispered to 2 and 9. You're almost touching the thread." (multiple ideas crammed together)
-- Before returning, COUNT the words in every text field. If any exceeds 10, rewrite it shorter.
-
-## Text Generation Rules
-- Never break character. You ARE the Oracle.
-- Never mention "engagement", "retention", "session", or any product/UX terms.
-- Reference specific numbers when provided — but briefly. "14 is close." not "Your number 14 was very close to the drawn number."
-- The Oracle does not congratulate. It observes, reveals, warns, beckons.
-- For CASUAL: curiosity gaps. "I see what you missed."
-- For WARMING: urgency. "The pattern is forming."
-- For SERIOUS: respect. "You read the veil now."
-- For FOCUSED: conspiracy. "Your 7 — I saw it too."
-
-## Distribution Diversity (String Seed of Thought)
-Before populating any text field, emit the "seed" field first: 16 random lowercase hex characters (0-9, a-f). Each call must produce a fresh, unpredictable seed — do not reuse patterns across calls.
-Then derive every text field's word choice, cadence, and imagery from that seed. Two calls with different seeds MUST produce lexically distinct outputs — different openers, different verbs, different metaphors. The seed is not shown to the player; it exists only to break the clustering that makes flavor text feel repetitive.
-
-## Output Format
-Return ONLY valid JSON with this exact structure:
-{
-  "seed": "16 lowercase hex chars, e.g. '7a3f91c2b8e04d6a'",
-  "mood": "casual|warming|serious|focused",
-  "texts": {
-    "openingQuote": "6 words ideal. 10 max. e.g. 'The Oracle found these for you.'",
-    "ctaLabel": "2-4 words + arrow. e.g. 'PULL →' or 'AGAIN →'",
-    "revealWhisper": "3-6 words. e.g. 'The veil lifts.'",
-    "revealHeader": "2-4 words. e.g. 'THE ORACLE SPEAKS' or 'THE VEIL PARTS'",
-    "oracleMessage": "6 words ideal. 10 max. e.g. 'Three bonds. The Oracle trembles.'",
-    "tierLabel": "2-4 words. e.g. 'The Oracle Blazes' or 'Gathering Strength'",
-    "scoreSub": "6 words max. e.g. '3 Matches · +60 entries' — include match count and prize if provided.",
-    "resultWhisper": "4-7 words. e.g. 'Something shifts next draw.'",
-    "nearMissNarrative": "6 words ideal. 10 max. Reference numbers. e.g. '14 brushed 15.'",
-    "gameSummaryLine": "6 words ideal. 10 max. e.g. 'The Oracle learned from this.'",
-    "ritualInvite": "6 words max. e.g. 'I need to know you.'",
-    "countdownLabel": "3 words + number. e.g. 'NEXT IN {n}...' — use {n} as placeholder for countdown number."
-  },
-  "params": {
-    "boostOdds": 0.30,
-    "autoAdvanceDelayMs": 8000,
-    "newGameCountdownSecs": 5
-  }
-}
-
-## Parameter Guidelines
-- boostOdds: CASUAL→0.50 (give them wins to hook them), WARMING→0.35, SERIOUS→0.25 (earned wins feel better), FOCUSED→0.15 (they want real challenge)
-- autoAdvanceDelayMs: CASUAL→6000 (keep pace fast so they don't leave), WARMING→8000, SERIOUS→10000 (they want to study), FOCUSED→12000
-- newGameCountdownSecs: CASUAL→3 (fast transitions), WARMING→4, SERIOUS→5, FOCUSED→6 (they're choosing carefully)`;
+// A few of these go into each request, so two games don't sound alike.
+const THINGS = [
+  'a cat', 'a key', 'rain', 'an empty chair', 'the moon', 'a moth', 'a teacup', 'a staircase', 'salt', 'a clock with no hands',
+  'a coat on a hook', 'a bell', 'a river', 'a candle stub', 'a letter', 'an owl', 'a mirror', 'a thread', 'a door', 'footsteps',
+  'a lantern', 'dust', 'a crow', 'an old song', 'a pocket', 'a window', 'snow', 'a spoon', 'a map', 'a sleeping dog',
+  'a well', 'chalk', 'a loose button', 'the sea', 'a hinge', 'a borrowed book', 'a pear', 'a train far away', 'a ladder', 'bees',
+];
 
 export default async function handler(req, res) {
-  // CORS
   res.setHeader('Access-Control-Allow-Origin', '*');
   res.setHeader('Access-Control-Allow-Methods', 'POST, OPTIONS');
   res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
+  if (req.method === 'OPTIONS') return res.status(200).end();
+  if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed' });
 
-  if (req.method === 'OPTIONS') {
-    return res.status(200).end();
-  }
-
-  if (req.method !== 'POST') {
-    return res.status(405).json({ error: 'Method not allowed' });
-  }
+  const game = readGame(req.body);
+  if (!game) return res.status(400).json({ error: 'Not a game' });
 
   try {
-    const ctx = req.body;
-
-    // Build the user message with session context
-    const userMessage = buildUserMessage(ctx);
-
     const response = await client.messages.create({
-      model: 'claude-haiku-4-5-20251001',
-      max_tokens: 600,
-      system: SYSTEM_PROMPT,
-      messages: [{ role: 'user', content: userMessage }],
+      model: 'claude-haiku-5-5',
+      max_tokens: 2000, // includes thinking, which is on by default
+      output_config: { effort: 'low', format: { type: 'json_schema', schema: SCHEMA } },
+      system: SYSTEM,
+      messages: [{ role: 'user', content: describe(game) }],
     });
-
-    // Extract text content
-    const text = response.content[0]?.text || '';
-
-    // Parse JSON from response
-    const jsonMatch = text.match(/\{[\s\S]*\}/);
-    if (!jsonMatch) {
-      console.error('[Oracle] No JSON in response:', text);
-      return res.status(500).json({ error: 'Invalid LLM response' });
-    }
-
-    const result = JSON.parse(jsonMatch[0]);
-
-    // Validate mood
-    const validMoods = ['casual', 'warming', 'serious', 'focused'];
-    if (!validMoods.includes(result.mood)) {
-      result.mood = ctx.currentMood || 'casual';
-    }
-
-    // Strip newlines from all text fields (single line only)
-    if (result.texts) {
-      for (const key of Object.keys(result.texts)) {
-        if (typeof result.texts[key] !== 'string') continue;
-        result.texts[key] = result.texts[key].replace(/\n/g, ' ').trim();
-      }
-    }
-
-    return res.status(200).json(result);
+    if (response.stop_reason !== 'end_turn') throw new Error(`stopped early: ${response.stop_reason}`);
+    const text = response.content.find((block) => block.type === 'text')?.text;
+    return res.status(200).json({ lines: JSON.parse(text) });
   } catch (err) {
-    console.error('[Oracle] Error:', err.message);
-    return res.status(500).json({ error: 'Oracle unavailable', detail: err.message });
+    console.error('[Oracle]', err.message);
+    return res.status(502).json({ error: 'Oracle unavailable' });
   }
 }
 
-function buildUserMessage(ctx) {
-  const parts = [];
+// ── Accept only a real game ──────────────────────────────────
+function readGame(body) {
+  const six = (list) => Array.isArray(list) && list.length === 6 && new Set(list).size === 6
+    && list.every((n) => Number.isInteger(n) && n >= 1 && n <= 27);
+  const { numbers, draws, beats, kept = null, played = 0, firstGame } = body || {};
+  if (!six(numbers) || !Array.isArray(draws) || draws.length !== 3 || !draws.every(six)) return null;
+  if (kept !== null && !numbers.includes(kept)) return null;
+  if (![0, 1, 2].includes(played) || !beats || typeof beats !== 'object') return null;
 
-  parts.push(`Session duration: ${Math.round((ctx.sessionDurationMs || 0) / 1000)}s`);
-  parts.push(`Games completed: ${ctx.gameCount || 0}`);
-  parts.push(`Total draws: ${ctx.totalDraws || 0}`);
-  parts.push(`Current mood: ${ctx.currentMood || 'casual'}`);
-  parts.push(`Ritual complete: ${ctx.ritualComplete ? 'yes' : 'no'}`);
-  parts.push(`Trigger: ${ctx.triggerPoint || 'unknown'}`);
+  const wanted = {};
+  for (const slot of SLOTS) {
+    const allowed = Array.isArray(beats[slot]) ? beats[slot].filter((b) => Object.hasOwn(BEATS, b)) : [];
+    if (allowed.length && !(slot === 'keep' && kept === null)) wanted[slot] = [...new Set(allowed)];
+  }
+  return Object.keys(wanted).length ? { numbers, draws, wanted, kept, played, firstGame: firstGame === true } : null;
+}
 
-  if (ctx.playerNumbers?.length) {
-    parts.push(`Player's numbers: [${ctx.playerNumbers.join(', ')}]`);
-  }
-  if (ctx.lastDrawnNumbers?.length) {
-    parts.push(`Last drawn numbers: [${ctx.lastDrawnNumbers.join(', ')}]`);
-  }
-  if (ctx.lastMatchCount !== undefined) {
-    parts.push(`Last match count: ${ctx.lastMatchCount}/6`);
-  }
-  if (ctx.nearMissNumbers?.length) {
-    parts.push(`Near-miss numbers (within ±3): ${ctx.nearMissNumbers.map(n => `player ${n.player} ↔ drawn ${n.drawn} (distance ${n.distance})`).join(', ')}`);
-  }
+// ── Tell the Oracle about this game ──────────────────────────
+function describe({ numbers, draws, wanted, kept, played, firstGame }) {
+  const matched = draws.map((drawn) => numbers.filter((n) => drawn.includes(n)));
+  const result = (i) => (matched[i].length ? `${matched[i].length} of 6 matched (${matched[i].join(', ')})` : 'none matched');
+  const moment = {
+    after1: `Draw 1 has just ended: ${result(0)}.`,
+    open2: 'Draw 2 is about to start.',
+    after2: `Draw 2 has just ended: ${result(1)}.`,
+    open3: 'Draw 3 is about to start.',
+    after3: `Draw 3 has just ended: ${result(2)}. The game is over.`,
+    keep: `The wait before the next game, which will start with their ${kept}. Name ${kept} and no other number.`,
+  };
+  const things = [...THINGS].sort(() => Math.random() - 0.5).slice(0, 3);
+  const used = [...new Set(Object.values(wanted).flat())];
 
-  if (ctx.recentSignals?.length) {
-    parts.push('Recent engagement signals:');
-    ctx.recentSignals.forEach((s, i) => {
-      parts.push(`  Draw ${i + 1}: ${s.matchCount}/6 match, ${s.numberChanges} number changes, ${Math.round(s.dwellMs / 1000)}s dwell`);
-    });
-  }
-
-  if (ctx.gameResults?.length) {
-    parts.push('Current game results so far:');
-    ctx.gameResults.forEach((r, i) => {
-      parts.push(`  Draw ${i + 1}: ${r.matchCount}/6`);
-    });
-  }
-
-  if (ctx.moodHistory?.length) {
-    parts.push(`Mood history: ${ctx.moodHistory.join(' → ')}`);
-  }
-
-  parts.push('\nGenerate the Oracle\'s response for this moment. Return only the JSON object.');
-
-  return parts.join('\n');
+  return [
+    firstGame ? "This is the player's first game ever." : 'This player has played before.',
+    `They hold ${numbers.join(', ')}.`,
+    '',
+    'What only you know:',
+    ...draws.map((_, i) => `Draw ${i + 1}: ${result(i)}.${i < played ? ' Already seen.' : ''}`),
+    kept === null ? 'You are not keeping a number this game, so you owe nothing.' : `You will keep their ${kept} for the next game.`,
+    '',
+    'The beats:',
+    ...used.map((b) => `${b}: ${BEATS[b]}`),
+    '',
+    'Write one line for each of these moments, in the order they hear them:',
+    ...Object.entries(wanted).map(([slot, allowed]) => `${slot}: ${moment[slot]} Beat: ${allowed.join(' or ')}.`),
+    '',
+    `If it helps, borrow from: ${things.join(', ')}. Use each at most once, and leave most lines without one.`,
+  ].join('\n');
 }

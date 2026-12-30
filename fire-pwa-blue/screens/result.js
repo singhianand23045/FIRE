@@ -19,7 +19,7 @@ import { syncPayoutToFirebase } from '../core/firebase.js';
 import { getDeviceId } from '../core/device.js';
 import { attachDevTrigger } from './devmode.js';
 import { getAdaptiveResultParams } from '../engine/adapt.js';
-import { getOracleText, getOracleParams, callOracle, getCurrentMood, consumeOracleCache } from '../engine/oracle-llm.js';
+import { oracleLine } from '../engine/oracle-llm.js';
 import { snapshotLastGame } from '../engine/declaration.js';
 import { recordFeverDraw } from '../engine/fever.js';
 import {
@@ -136,6 +136,8 @@ export function initResult() {
         submitted = true;
         haptic.medium();
         _renderSending(trimmed);
+        // Closes itself, so the last thing the player sees is the Oracle and not a form
+        if (CONFIG.CLAIM_CLOSE_MS) _claimTimer = setTimeout(_leaveClaim, CONFIG.CLAIM_CLOSE_MS);
         await syncPayoutToFirebase(getDeviceId(), {
           amount,
           method,
@@ -162,19 +164,22 @@ export function initResult() {
     }, 250);
   }
 
+  let _claimTimer = null;
   function _closeClaimModal() {
+    clearTimeout(_claimTimer);
     claimModal.classList.add('claim-modal--hidden');
     claimInner.innerHTML = '';
   }
 
-  claimClose.addEventListener('click', () => {
-    haptic.medium();
+  claimClose.addEventListener('click', () => { haptic.medium(); _leaveClaim(); });
+
+  function _leaveClaim() {
     _closeClaimModal();
     clearTimeout(_autoTimer);
     _autoTimer = null;
     evt_replayTapped(getState().drawCount);
     goto(getState().lastGameSnapshot && !_feverOver ? 'bridge' : 'first-reveal');
-  });
+  }
 
   // Build Oracle eye once, reuse
   const eye = createOracleEye('md');
@@ -207,7 +212,7 @@ export function initResult() {
   }
 
   // ── Draw progress dots HTML ───────────────────────────────
-  function _buildDrawProgressHTML(drawIndex, nearMissData, drawn) {
+  function _buildDrawProgressHTML(drawIndex, nearMissData, { nearMiss = true } = {}) {
     // drawIndex is 1-based (1, 2, 3) after recording
     const dots = [1, 2, 3].map(i => {
       let cls = 'draw-progress__dot';
@@ -217,7 +222,7 @@ export function initResult() {
       return `<div class="${cls}"></div>`;
     }).join('');
 
-    const nmText = _buildNearMissText(nearMissData, drawn);
+    const nmText = nearMiss ? _buildNearMissText(nearMissData) : '';
     const nmHtml = nmText
       ? `<div class="draw-progress__near-miss">${nmText}</div>`
       : '';
@@ -236,7 +241,7 @@ export function initResult() {
     return '$' + amount.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   }
 
-  function _buildGameEndHTML(gameResults, jackpot) {
+  function _buildGameEndHTML(gameResults, jackpot, oracleSpeaks) {
     let totalEntries = 0;
     let totalMoney = 0;
 
@@ -267,17 +272,17 @@ export function initResult() {
       ? `<span class="game-summary__total-money">+${_fmtMoney(totalMoney)}</span>`
       : '';
 
-    // Build celebration line — prize info if any, else LLM-generated summary line
+    // Celebration line — what was won. With nothing won, the Oracle's own line says it.
     const parts = [];
     if (totalEntries > 0) parts.push(`+${totalEntries} entries`);
     if (totalMoney > 0) parts.push(`+${_fmtMoney(totalMoney)}`);
     const celebLine = parts.length > 0
       ? parts.join(' · ')
-      : (getOracleText('gameSummaryLine') || 'The Oracle watches. Your time comes.');
+      : (oracleSpeaks ? '' : 'The Oracle watches. Your time comes.');
 
     return `
       <div class="game-end">
-        <div class="game-end__celeb">${celebLine}</div>
+        ${celebLine ? `<div class="game-end__celeb">${celebLine}</div>` : ''}
         <div class="game-end__toggle" id="game-summary-toggle">VIEW GAME SUMMARY ↓</div>
         <div class="game-summary game-summary--hidden" id="game-summary-card">
           <div class="game-summary__row game-summary__row--header">
@@ -341,8 +346,8 @@ export function initResult() {
     });
   }
 
-  async function _playFever(fv, prize, { matchCount, drawn, playerNumbers }, nearMissData) {
-    drawAreaEl.innerHTML = _buildDrawProgressHTML(fv.draw, nearMissData, drawn);
+  async function _playFever(fv, prize, { matchCount, playerNumbers }, nearMissData) {
+    drawAreaEl.innerHTML = _buildDrawProgressHTML(fv.draw, nearMissData);
     el.querySelector('#result-actions').style.display = 'none';
     scoreSubEl.textContent = `${matchCount} ${matchCount === 1 ? 'Match' : 'Matches'}`;
     if (matchCount === 6) tierLabelEl.textContent = '🌟 JACKPOT 🌟';
@@ -386,7 +391,6 @@ export function initResult() {
     }
   }
 
-  let _params = {};
   let _autoTimer = null;
   let _whisperTimers = [];
   let _enterAt = 0;
@@ -395,12 +399,11 @@ export function initResult() {
     id: 'result',
     el,
     async onEnter(params = {}) {
-      _params = params;
       _enterAt = Date.now();
       const { score, nearMissData } = params;
       if (!score) return; // safety
 
-      const { matchCount, tier, drawn, playerNumbers } = score;
+      const { matchCount, tier } = score;
       const isWin = score.isWin;
 
       // ── 1. Apply economy prize ──────────────────────────
@@ -424,13 +427,16 @@ export function initResult() {
       // ── Oracle eye state ────────────────────────────────
       setOracleEyeWin(eye, matchCount >= 4);
 
-      // ── Tier label (LLM-first, falls back to static) ───
-      tierLabelEl.textContent = getOracleText('tierLabel') || TIER_LABELS[tier] || 'The Oracle Speaks';
+      // ── The Oracle's line for this draw (null in FEVER, or with the layer off) ──
+      const line = feverOwns ? null : oracleLine(`after${state.gameDrawIndex}`);
+
+      // ── Tier label ──────────────────────────────────────
+      tierLabelEl.textContent = TIER_LABELS[tier] || 'The Oracle Speaks';
 
       // ── Score number ────────────────────────────────────
       scoreEl.textContent = matchCount;
 
-      // ── 3. Score sub-line (always from current draw — LLM cache is stale) ─
+      // ── 3. Score sub-line ───────────────────────────────
       if (prize.money > 0) {
         scoreSubEl.textContent = `${matchCount} ${matchCount === 1 ? 'Match' : 'Matches'} · +${_fmtMoney(prize.money)}`;
       } else if (prize.entries > 0) {
@@ -439,13 +445,16 @@ export function initResult() {
         scoreSubEl.textContent = `${matchCount} ${matchCount === 1 ? 'Match' : 'Matches'}`;
       }
 
-      // ── Oracle message (LLM-first with current-draw context, falls back to static pool) ─
-      if (isWin) {
+      // ── Oracle message — wins and losses alike ──────────
+      if (line) {
+        oracleMsgEl.textContent = line.text;
+        oracleMsgEl.style.display = '';
+      } else if (isWin) {
         const msgPool = {
           blazes: MSGS_BLAZES, triple: MSGS_TRIPLE,
           building: MSGS_BUILDING, gathering: MSGS_GATHERING,
         }[tier] ?? MSGS_GATHERING;
-        oracleMsgEl.innerHTML = getOracleText('oracleMessage') || pick(msgPool, `oracle_${tier}`);
+        oracleMsgEl.innerHTML = pick(msgPool, `oracle_${tier}`);
         oracleMsgEl.style.display = '';
       } else {
         oracleMsgEl.style.display = 'none';
@@ -459,19 +468,8 @@ export function initResult() {
       drawAreaEl.innerHTML = '';
       const actionsEl = el.querySelector('#result-actions');
 
-      // Merge LLM params over heuristic adapt params — LLM takes priority
-      const heuristicParams = getAdaptiveResultParams();
-      const llmParams = getOracleParams();
-      const adaptParams = {
-        ...heuristicParams,
-        ...(llmParams || {}),
-        // Keep heuristic engagement label for whisper pool selection
-        engagement: heuristicParams.engagement,
-        // LLM ctaLabel or heuristic
-        ctaLabel: getOracleText('ctaLabel') || heuristicParams.ctaLabel,
-      };
-      const mood = getCurrentMood();
-      if (CONFIG.DEBUG) console.log(`[FIRE][Adapt] Result params — mood: ${mood}, engagement: ${adaptParams.engagement}, autoAdvance: ${adaptParams.autoAdvanceDelayMs}ms, countdown: ${adaptParams.newGameCountdownSecs}s, cta: "${adaptParams.ctaLabel}", source: ${llmParams ? 'LLM' : 'heuristic'}`);
+      const adaptParams = getAdaptiveResultParams();
+      if (CONFIG.DEBUG) console.log(`[FIRE][Adapt] Result params — engagement: ${adaptParams.engagement}, autoAdvance: ${adaptParams.autoAdvanceDelayMs}ms, countdown: ${adaptParams.newGameCountdownSecs}s`);
 
       if (gameDrawIndex >= 3) _finishGame(freshState, jackpot, fv?.phase === 'live');
 
@@ -479,7 +477,7 @@ export function initResult() {
         _playFever(fv, prize, score, nearMissData);
       } else if (gameDrawIndex >= 3) {
         // Final draw — show game summary + NEW GAME button
-        drawAreaEl.innerHTML = _buildGameEndHTML(freshState.gameResults, jackpot);
+        drawAreaEl.innerHTML = _buildGameEndHTML(freshState.gameResults, jackpot, !!line);
         actionsEl.style.display = '';
         // pickLink hidden — users now discover number changing via swipe hint
         pickLink.style.display = 'none';
@@ -511,8 +509,7 @@ export function initResult() {
         // remains visible above for users who want to fill their soul profile,
         // but we don't block binge-play on it.
         let countdownValue = adaptParams.newGameCountdownSecs;
-        const countdownTpl = getOracleText('countdownLabel') || 'NEXT IN {n}...';
-        const _fmtCountdown = (n) => countdownTpl.replace('{n}', n);
+        const _fmtCountdown = (n) => `NEXT IN ${n}...`;
         againBtn.textContent = _fmtCountdown(countdownValue);
 
         const _tickCountdown = () => {
@@ -538,7 +535,7 @@ export function initResult() {
         _autoTimer = setTimeout(_tickCountdown, 1000);
       } else {
         // Draws 1 or 2 — show progress dots, auto-advance after adaptive delay
-        drawAreaEl.innerHTML = _buildDrawProgressHTML(gameDrawIndex, nearMissData, drawn);
+        drawAreaEl.innerHTML = _buildDrawProgressHTML(gameDrawIndex, nearMissData, { nearMiss: !line });
         actionsEl.style.display = 'none';
 
         const _tryAdvance = () => {
@@ -582,11 +579,8 @@ export function initResult() {
       // ── Ritual invitation (only on final-draw summary) ───
       if (gameDrawIndex >= 3 && freshState.ritualTriggered && !freshState.ritualComplete && !feverOwns) {
         ritualInviteEl.style.display = '';
-        const llmRitualInvite = getOracleText('ritualInvite');
         ritualInviteEl.innerHTML = `
-          <div class="result__ritual-oracle-text">
-            ${llmRitualInvite || 'I need to know you.'}
-          </div>
+          ${line ? '' : '<div class="result__ritual-oracle-text">I need to know you.</div>'}
           <button class="result__ritual-btn" id="result-ritual-cta">THE ORACLE AWAITS →</button>
         `;
         el.querySelector('#result-ritual-cta').addEventListener('click', () => {
@@ -597,11 +591,11 @@ export function initResult() {
         ritualInviteEl.style.display = 'none';
       }
 
-      // ── Delayed Oracle whisper toast (adaptive pool — LLM cache is stale) ─
+      // ── Delayed Oracle whisper toast — only when the Oracle has no line of its own ─
       const whisperPool = adaptParams.engagement === 'passive' ? WHISPERS_AGAIN_PASSIVE
                         : adaptParams.engagement === 'active'  ? WHISPERS_AGAIN_ACTIVE
                         : WHISPERS_AGAIN;
-      if (!feverOwns) _whisperTimers.push(setTimeout(() => {
+      if (!feverOwns && !line) _whisperTimers.push(setTimeout(() => {
         if (currentScreen() === 'result' && !document.querySelector('.wallet-panel--visible')) {
           whisper(pick(whisperPool, 'again'), 5000);
         }
@@ -616,23 +610,6 @@ export function initResult() {
         numberChanges: state.pendingNumberChanges || 0,
         resultDwellMs: dwellMs,
       });
-
-      // Mid-game: consume the cache so draw N+1's result screen falls back to
-      // static if the reveal_start LLM call for draw N+1 hasn't populated fresh
-      // text yet. Game-complete: leave cache intact so the next game's first-reveal
-      // can still read openingQuote (it self-consumes after use), and fire a final
-      // LLM call with full game context.
-      if (state.gameDrawIndex >= 3) {
-        const nearMisses = (_params.nearMissData?.nearMisses || [])
-          .filter(nm => nm.proximity === 'very_close' || nm.proximity === 'close')
-          .map(nm => ({ player: nm.playerNumber, drawn: nm.drawnNumber, distance: nm.distance }));
-        callOracle('game_complete', {
-          nearMissNumbers: nearMisses,
-          gameResults: state.gameResults || [],
-        });
-      } else {
-        consumeOracleCache();
-      }
 
       _run++;
       _skip = null;
@@ -667,16 +644,8 @@ export function initResult() {
   });
 
   // ── Helper: build near-miss text ─────────────────────────
-  function _buildNearMissText(nearMissData, drawn) {
-    // LLM prefetched at reveal enter with current-draw data — use it first
-    const llmNarrative = getOracleText('nearMissNarrative');
-    if (llmNarrative) return llmNarrative;
-
-    const { matchCount } = _params.score ?? { matchCount: 0 };
-
-    if (!nearMissData || matchCount === 0) {
-      return 'Your numbers circle closer.';
-    }
+  function _buildNearMissText(nearMissData) {
+    if (!nearMissData) return '';
 
     const veryClose = nearMissData.nearMisses.filter(nm => nm.proximity === 'very_close');
     if (veryClose.length > 0) {

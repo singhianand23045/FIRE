@@ -6,8 +6,8 @@
 
 import { registerScreen, goto } from '../core/router.js';
 import { getState, recordDraw } from '../core/state.js';
-import { boostedDraw, normalDraw, adaptiveDraw, computeNearMisses, scoreDraw } from '../engine/draw.js';
-import { getAdaptiveBoostOdds, classifyEngagement, pickAdaptivePool } from '../engine/adapt.js';
+import { computeNearMisses, scoreDraw } from '../engine/draw.js';
+import { pickAdaptivePool } from '../engine/adapt.js';
 import { haptic, playSound } from '../core/device.js';
 import { playTone, startAmbient, stopAmbient } from '../engine/audio.js';
 import {
@@ -22,9 +22,9 @@ import {
 } from '../data/quotes.js';
 import { whisper } from '../components/toast.js';
 import { CONFIG } from '../config.js';
-import { getDevForceMatches, _constructForcedDraw } from './devmode.js';
 import { evt_drawResult } from '../core/analytics.js';
-import { getOracleText, getOracleParams, callOracle } from '../engine/oracle-llm.js';
+import { plannedDraw } from '../engine/game-plan.js';
+import { oracleLine } from '../engine/oracle-llm.js';
 import { runSpinDraw } from './reveal-spin.js';
 import { feverDraw, feverMatch } from '../components/fever.js';
 
@@ -92,38 +92,14 @@ export function initReveal() {
       const drawNum = state.drawCount + 1;
       const gameDrawIdx = state.gameDrawIndex + 1; // 1, 2, or 3
       const numbers = state.currentNumbers;
-      // Pick drawn numbers — dev override takes priority
-      const forcedMatches = getDevForceMatches();
-      const isBoostDraw = drawNum <= CONFIG.BOOSTED_DRAWS;
-
-      const engagement = classifyEngagement();
-
-      // LLM-driven boost odds take priority, then heuristic adapt, then boosted draw
-      const llmParams = getOracleParams();
-      const boostOdds = llmParams?.boostOdds ?? getAdaptiveBoostOdds();
-
-      const drawn = (forcedMatches !== null)
-        ? _constructForcedDraw(numbers, forcedMatches)
-        : isBoostDraw
-          ? boostedDraw(numbers, drawNum - 1)
-          : adaptiveDraw(numbers, boostOdds);
-
-      if (CONFIG.DEBUG) console.log(`[FIRE][Adapt] Draw ${drawNum} — engagement: ${engagement}, boost: ${!isBoostDraw ? boostOdds.toFixed(2) : 'boosted'}, source: ${llmParams ? 'LLM' : 'heuristic'}`);
-
+      const drawn = plannedDraw(gameDrawIdx); // decided when the player submitted
       const score = scoreDraw(numbers, drawn, 0, 1);
       const nearMiss = computeNearMisses(numbers, drawn);
       feverDraw(gameDrawIdx, score.matchCount);
 
-      // Fire LLM prefetch with CURRENT draw's data so result screen reads fresh, non-stale text.
-      // Reveal animation gives ~20s runway for the request.
-      callOracle('reveal_start', {
-        playerNumbers: numbers,
-        lastDrawnNumbers: drawn,
-        lastMatchCount: score.matchCount,
-        nearMissNumbers: nearMiss.nearMisses
-          .filter(nm => nm.proximity === 'very_close' || nm.proximity === 'close')
-          .map(nm => ({ player: nm.playerNumber, drawn: nm.drawnNumber, distance: nm.distance })),
-      });
+      // One Oracle line per draw. It stays until the first match, or all the way if nothing matches.
+      const line = oracleLine(`open${gameDrawIdx}`);
+      const silent = line?.beat === 'SILENCE'; // no words at all: light, sound and touch carry the draw
 
       // Pre-compute historical match classes for player numbers
       const historicalClasses = {};
@@ -200,14 +176,9 @@ export function initReveal() {
       }
       */
 
-      // ── Set header (LLM or default) ────────────────────
-      const llmHeader = getOracleText('revealHeader');
-      if (llmHeader) headerEl.textContent = llmHeader;
-      else headerEl.textContent = 'The Oracle Speaks';
-
-      // ── Set initial whisper (LLM or static pool) ──────
-      const llmWhisper = getOracleText('revealWhisper');
-      whisperEl.textContent = llmWhisper || pickUnique(
+      // ── Header and the Oracle's line ──────────────────
+      headerEl.textContent = silent ? '\u00a0' : 'The Oracle Speaks';
+      whisperEl.textContent = line ? line.text : pickUnique(
         pickAdaptivePool(WHISPERS_OPENING, WHISPERS_OPENING_PASSIVE, WHISPERS_OPENING_ACTIVE),
         'opening',
       );
@@ -263,7 +234,7 @@ export function initReveal() {
           if (dot) dot.classList.add('is-hit');
 
           const pool = MATCH_WHISPER_POOLS[matchCountSoFar];
-          if (pool) {
+          if (pool && !silent) {
             setTimeout(() => {
               whisperEl.textContent = pickUnique(pool, `match_${matchCountSoFar}`);
             }, 400);
@@ -280,7 +251,7 @@ export function initReveal() {
           const dot = document.getElementById(`pdot-${i}`);
           if (dot) setTimeout(() => dot.classList.add('is-miss'), 300);
 
-          if (matchCountSoFar === 0 && i < 5) {
+          if (!line && matchCountSoFar === 0 && i < 5) {
             setTimeout(() => {
               whisperEl.textContent = pickUnique(
                 pickAdaptivePool(WHISPERS_BALL_DROP, WHISPERS_BALL_DROP_PASSIVE, WHISPERS_BALL_DROP_ACTIVE),
@@ -293,7 +264,7 @@ export function initReveal() {
 
       // ── Finale: dramatic pause, then route to result ──
       function doFinalePause() {
-        whisperEl.textContent = pickUnique(
+        if (!line) whisperEl.textContent = pickUnique(
           pickAdaptivePool(WHISPERS_FINAL_PAUSE, WHISPERS_FINAL_PAUSE_PASSIVE, WHISPERS_FINAL_PAUSE_ACTIVE),
           'final_pause',
         );

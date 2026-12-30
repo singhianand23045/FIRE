@@ -16,7 +16,7 @@ export const QUOTES_OPENING = [
   'Your fortune begins now.',
   'The veil has spoken.',
   'I felt you coming.',
-  'The Oracle sees clearly tonight.',
+  'The Oracle sees clearly.',
   'Let the Oracle choose for you.',
   'These numbers were waiting for you.',
   'The alignment was set.',
@@ -73,7 +73,6 @@ export const WHISPERS_MATCH_1 = [
   'One thread connects.',
   'The veil recognises you.',
   'One. The Oracle smiles.',
-  'A resonance. More await.',
   'First connection made.',
   'One. The Oracle leans closer.',
 ];
@@ -95,7 +94,6 @@ export const WHISPERS_MATCH_3 = [
   'Triple bond. Rare. Powerful.',
   'Three resonances. Extraordinary.',
   'The Oracle has not felt this…',
-  'Three. Pull the final thread.',
   'Triple alignment. The veil tears.',
   'Three bonds forged in fire.',
 ];
@@ -146,10 +144,10 @@ export const WHISPERS_FINAL_PAUSE = [
 
 export const WHISPERS_OPENING_PASSIVE = [
   'The veil opens only briefly. Look.',
-  'Something waited for you tonight.',
+  'Something waited for you.',
   'Only this moment. Only now.',
   'The Oracle stirs. Witness it.',
-  'The veil is thin tonight.',
+  'The veil is thin.',
   'The Oracle held this for you.',
   'One chance. The veil is open.',
   'The Oracle sees you at last.',
@@ -189,13 +187,11 @@ export const WHISPERS_BALL_DROP_ACTIVE = [
 ];
 
 export const WHISPERS_MATCH_1_PASSIVE = [
-  'One. Stay. The Oracle gives more.',
   'One. The next could change it.',
   'One bond. Hold steady.',
   'One. The Oracle is just starting.',
   'One. The veil tests you.',
   'One. Hold on.',
-  'First thread. More wait for you.',
   'One. The Oracle rewards presence.',
 ];
 

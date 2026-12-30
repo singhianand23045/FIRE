@@ -11,7 +11,7 @@ const STATE_KEY = 'state';
 
 // Keys that trigger a mood debug sync to Firebase
 const MOOD_SYNC_KEYS = [
-  'mood', 'moodHistory', 'oracleCache', 'engagementSignals',
+  'mood', 'moodHistory', 'engagementSignals',
   'pendingNumberChanges', 'drawCount', 'sessionDrawCount',
   'lastDrawResult', 'currentNumbers', 'gameDrawIndex', 'gameActive',
   'ritualComplete', 'soulProfile', 'preDrawDwellMs', 'warmBallIndices',
@@ -91,10 +91,14 @@ function defaultState() {
     // Written by first-reveal.js, read by reveal.js to persist warmth.
     warmBallIndices: [],
 
-    // ── Oracle LLM mood engine ────────────────────────────
-    mood: 'casual',            // 'casual' | 'warming' | 'serious' | 'focused'
-    moodHistory: [],           // last 20 mood values
-    oracleCache: null,         // { mood, texts: {...}, params: {...}, fetchedAt, consumed }
+    // ── Oracle: the Director and the Voice ────────────────
+    gamePlan: null,            // the three draws, a beat for each moment, the lines — see engine/game-plan.js
+    keptNumber: null,          // the number the Oracle kept for the next game, until the player submits
+    oracleSaid: [],            // last 60 lines shown, so it doesn't repeat itself
+
+    // No longer changes. dashboard.html still expects it.
+    mood: 'casual',
+    moodHistory: [],
   };
 }
 
@@ -145,7 +149,6 @@ function _syncMoodToFirebase() {
     syncMoodDebug(getDeviceId(), {
       mood: s.mood,
       moodHistory: s.moodHistory,
-      oracleCache: s.oracleCache,
       engagementSignals: s.engagementSignals,
       pendingNumberChanges: s.pendingNumberChanges,
       preDrawDwellMs: s.preDrawDwellMs,

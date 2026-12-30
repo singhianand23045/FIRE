@@ -133,20 +133,14 @@ function _forceNextDraw(matchCount) {
   goto('first-reveal');
 }
 
-// ── Export: check if dev override is set ─────────────────────
-export function getDevForceMatches() {
-  const state = getState();
-  // ?fever=N test link: 6/6 on draw N of the first game
-  if (state._devFeverDraw && state._devFeverDraw === (state.gameDrawIndex || 0) + 1) {
-    updateState({ _devFeverDraw: null });
-    return 6;
-  }
-  if (state._devForceMatches !== undefined && state._devForceMatches !== null) {
-    const n = state._devForceMatches;
-    updateState({ _devForceMatches: null }); // consume once
-    return n;
-  }
-  return null;
+// ── Export: draws forced by this panel or a ?fever=N link ─────
+// Returns { drawIndex: matches } for the game being planned, and clears the override.
+export function takeDevForcedDraws(nextDraw) {
+  const { _devForceMatches, _devFeverDraw } = getState(), forced = {};
+  if (_devForceMatches != null) forced[nextDraw] = _devForceMatches;
+  if (_devFeverDraw >= nextDraw) forced[_devFeverDraw] = 6; // 6/6 on draw N of the first game
+  if (Object.keys(forced).length) updateState({ _devForceMatches: null, _devFeverDraw: null });
+  return forced;
 }
 
 // ── State display ─────────────────────────────────────────────
@@ -165,7 +159,7 @@ function _refreshState() {
 }
 
 // ── Export: construct a draw with exactly N matches ───────────
-// Used by reveal.js when dev override is active
+// Used by engine/game-plan.js when a dev override is active
 export function _constructForcedDraw(playerNumbers, matchCount) {
   const clampedCount = Math.max(0, Math.min(matchCount, playerNumbers.length));
   const pool = Array.from({ length: CONFIG.DRAW_POOL_SIZE ?? 27 }, (_, i) => i + 1);
