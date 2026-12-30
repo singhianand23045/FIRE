@@ -61,6 +61,8 @@ export function whyNot(text, slot, plan) {
   if (count !== null && count < 6 && /\b(all (six|of them)|every (single )?one of|the lot)\b/i.test(line)) return 'claims all six';
   const wonNothing = slot === 'after3' && plan.counts.every((c) => c < 2); // "nothing" is then true of the prize
   if (count > 0 && !wonNothing && /\b(nothing|none|empty)\b/i.test(line)) return 'denies a match';
+  if (count !== null && count < 4 && /\b(close|near miss)\b/i.test(line)) return 'was not close';
+  if (count >= 3 && /\b(st[iu]ngs?|sorry|hurts?)\b/i.test(line)) return 'mourns a hit';
   if (/\b(owe[sd]?|owing|debts?)\b/i.test(line)) {
     // Only the Oracle can owe, only when the game is over, and only if it then pays by keeping a number.
     if (!/\b(I owe|my debt)\b/i.test(line) || slot !== 'after3' || !plan.kept) return 'owes what it cannot pay';
