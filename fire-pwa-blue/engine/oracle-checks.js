@@ -75,7 +75,7 @@ export function whyNot(text, slot, plan) {
 // Headlines and buttons. Read by everyone, so the strictest rule: mood only, whatever the moment.
 export function whyNotTitle(text, isButton = false) {
   if (typeof text !== 'string' || !text.trim()) return 'empty';
-  const line = text.replace(/’/g, "'").trim(), long = isButton ? 20 : 28;
+  const line = text.replace(/’/g, "'").trim(), long = isButton ? 22 : 28;
   if (!(isButton ? /^[a-z ,'-]+$/i : /^[a-z ,'?-]+$/i).test(line)) return 'odd characters';
   if (line.length > long || words(line) > 5 || words(line) < 2) return 'wrong length';
   for (const [why, rule] of [['counts', COUNT], ['spells out a number', BALLS], ['says how it is going', OUTCOME], ['promises something', PROMISE], ['sounds like a warning', WARNING], ['names a time of day', CLOCK], ['pet name', PET_NAME], ['asks the player to stay', BEGGING]]) {
