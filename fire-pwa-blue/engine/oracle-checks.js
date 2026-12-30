@@ -8,10 +8,12 @@
 
 const COUNT = { two: 2, three: 3, four: 4, five: 5, six: 6 };
 const BALLS = /\b(seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty\w*|thirty\w*|hundred|thousand|million)\b/i;
-const OUTCOME = /\b(wins?|winn\w*|won|lose|loses|losing|loss\w*|nothing|empty|big\w*|better|best|worse|worst|good|great|bad|match\w*|jackpot\w*|luck\w*|gold\w*|rich\w*|fortune\w*|reward\w*|prize\w*|cash|money|more)\b/i;
+const OUTCOME = /\b(wins?|winn\w*|won(?!')|lose|loses|losing|loss\w*|nothing|empty|big\w*|better|best|worse|worst|good|great|bad|match\w*|jackpot\w*|luck\w*|gold\w*|rich\w*|fortune\w*|reward\w*|prize\w*|cash|money|more)\b/i;
 const FUTURE = /\b(next|coming|comes|soon|ahead|tomorrow|will|shall|expect\w*|await\w*|brace|prepare|about to|going to|gonna|wait for)\b|'ll\b/i;
 const PROMISE = /\b(guarantee\w*|destined|certain\w*|almost there|so close|one more|keep (playing|going)|don't (stop|quit|leave)|(your|the) (time|turn|moment|hour|luck) (comes|is|has|will)|jackpot\w*|wins?|winn\w*)\b/i;
 const WARNING = /\b(expect\w*|brace|prepare\w*|get ready|beware|careful)\b/i;
+const BEGGING = /\b(come back|come again|stay with me|don't go|will you (stay|return|come|be back)|play again)\b/i;
+const PET_NAME = /\b(child|dear|darling|friend|sweet\w*|my love)\b/i;
 const CLOCK = /\b(tonight|midnight|this (morning|afternoon|evening)|today)\b/i; // anyone can check a clock
 
 const words = (text) => text.trim().split(/\s+/).length;
@@ -45,6 +47,8 @@ export function whyNot(text, slot, plan) {
 
   // ── Things a player can catch ──
   if (PROMISE.test(line)) return 'promises something';
+  if (BEGGING.test(line)) return 'asks the player to stay';
+  if (PET_NAME.test(line)) return 'pet name';
   if (CLOCK.test(line)) return 'names a time of day';
   if (count > 0 && /\b(nothing|none|empty|nobody|no one)\b/i.test(line)) return 'denies a match';
   if (/\b(owe[sd]?|owing|debts?)\b/i.test(line)) {

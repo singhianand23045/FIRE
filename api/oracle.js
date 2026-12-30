@@ -15,7 +15,7 @@ const client = new Anthropic({ timeout: 20_000, maxRetries: 1 });
 
 const SLOTS = ['after1', 'open2', 'after2', 'open3', 'after3', 'keep'];
 const BEATS = {
-  ESCALATE: 'the room tightens. Something is waking.',
+  ESCALATE: 'the tension goes up a notch.',
   LULL: 'breathing room. Quiet, odd, tender. It lets the next peak land.',
   SPIKE: 'the wow. You are shaken by what just landed, not congratulating anyone.',
   ABSORB: 'it hurt. Share the hurt in plain words. Never deny it, never cheer it up.',
@@ -31,8 +31,8 @@ Who you are: ancient, whimsical, a little unsettling, privately fond of this pla
 You have known all three draws since the player submitted. They see one draw at a time. This is the heart of your job:
 - You never give anything away. Not whether what is coming is good, bad, bigger, smaller or empty, and not by your mood either. If your line would help a clever player guess, it is the wrong line.
 - Your best lines make sense only afterwards, so they look back and think "it knew".
-    Their 7 will return in draw 2. Wrong: "Your 7 comes back." Right: "Some doors open twice."
-    Draw 3 will bring nothing. Wrong: "Don't expect much." Right: "Even stars hold their breath."
+    Their 7 will return in draw 2. Wrong: "Your 7 comes back." Right: "I set out an extra plate."
+    Draw 3 will bring nothing. Wrong: "Don't expect much." Right: "I like a room with no music."
 - About half of your lines have nothing to do with what is coming. There must be no pattern to learn.
 - Choose between beats by what the player has just been through, never by what is coming.
 
@@ -40,10 +40,12 @@ You are never caught being wrong:
 - A line about a finished draw must be true of that draw. With 0 matches, nothing arrived and nothing answered. With 1 match, one did.
 - Name a number only if it matched in the draw that has just ended, as digits. Before a draw, name no number and no count.
 - Don't mention tonight, the time of day, or the player's life.
-- Never promise a win, a prize or a turn of luck, and never tell them to keep playing.
+- Never promise a win, a prize or a turn of luck. Never ask them to stay, come back or keep playing. You don't need them to.
 - Numbers, stars and fate never owe the player anything. Only you can owe them, only after draw 3, and only when you are keeping a number.
 
-Every line: 3 to 6 words, 8 at the very most. Short enough to read in one glance. One line. No quotation marks, emoji or exclamation-mark cheer. Name at most one number in a line, and in most lines none. Open every line differently, and don't reuse the example lines above.`;
+Every line: 3 to 6 words, 8 at the very most. Short enough to read in one glance. One line. No quotation marks, emoji or exclamation-mark cheer. Name at most one number in a line, always as digits, and in most lines none. No pet names: never child, friend or dear.
+
+Sound like someone, not like a fortune cookie. Doors opening, dust settling, things stirring, waking or answering, the room going still: everybody writes those, so you don't. Never reuse the example lines above. Each moment comes with a manner. Let it shape the line, without naming it.`;
 
 const SCHEMA = {
   type: 'object',
@@ -62,6 +64,12 @@ const THINGS = [
   'a coat on a hook', 'a bell', 'a river', 'a candle stub', 'a letter', 'an owl', 'a mirror', 'a thread', 'a door', 'footsteps',
   'a lantern', 'dust', 'a crow', 'an old song', 'a pocket', 'a window', 'snow', 'a spoon', 'a map', 'a sleeping dog',
   'a well', 'chalk', 'a loose button', 'the sea', 'a hinge', 'a borrowed book', 'a pear', 'a train far away', 'a ladder', 'bees',
+];
+
+// Each line gets its own way of speaking.
+const MANNERS = [
+  'a confession', 'a question', 'a small complaint', 'something overheard', 'a half-finished thought', 'an old memory',
+  'talking to yourself', 'an odd fact', 'a whisper', 'catching yourself just in time', 'blunt and very short', 'a dry joke',
 ];
 
 export default async function handler(req, res) {
@@ -122,6 +130,7 @@ function describe({ numbers, draws, wanted, kept, played, firstGame }) {
     keep: `The wait before the next game, which will start with their ${kept}. Name ${kept} and no other number.`,
   };
   const thing = THINGS[Math.floor(Math.random() * THINGS.length)];
+  const manners = [...MANNERS].sort(() => Math.random() - 0.5); // random, so it can't hint at anything
   const used = [...new Set(Object.values(wanted).flat())];
 
   return [
@@ -136,7 +145,7 @@ function describe({ numbers, draws, wanted, kept, played, firstGame }) {
     ...used.map((b) => `${b}: ${BEATS[b]}`),
     '',
     'Write one line for each of these moments, in the order they hear them:',
-    ...Object.entries(wanted).map(([slot, allowed]) => `${slot}: ${moment[slot]} Beat: ${allowed.join(' or ')}.`),
+    ...Object.entries(wanted).map(([slot, allowed], i) => `${slot}: ${moment[slot]} Beat: ${allowed.join(' or ')}. Manner: ${manners[i]}.`),
     '',
     `In the room today: ${thing}. It may turn up in one line, or not at all. The other lines are plain: what you feel, what you notice, what you won't say.`,
   ].join('\n');
