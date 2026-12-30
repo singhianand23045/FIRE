@@ -3,7 +3,8 @@
 // POST /api/oracle — one request per game, sent when the player submits.
 //
 // Receives the three draws and the beats that fit each moment
-// (fire-pwa-blue/engine/game-plan.js). Returns { lines: { after1: { beat, line }, … } }.
+// (fire-pwa-blue/engine/game-plan.js). Returns { lines: { after1: { beat, title, line }, … } }.
+// The title is the headline of that screen, or the button for the next game ("next").
 // Takes numbers and beat names only, never free text, so it can't be used for anything else.
 // The game checks every line again before showing it (engine/oracle-checks.js).
 // Requires ANTHROPIC_API_KEY in Vercel environment variables.
@@ -13,23 +14,28 @@ import Anthropic from '@anthropic-ai/sdk';
 
 const client = new Anthropic({ timeout: 20_000, maxRetries: 1 });
 
-const SLOTS = ['after1', 'open2', 'after2', 'open3', 'after3', 'keep'];
+const SLOTS = ['after1', 'open2', 'after2', 'open3', 'after3', 'keep', 'next'];
 const BEATS = {
   ESCALATE: 'the tension goes up a notch.',
   LULL: 'breathing room. Quiet, odd, tender. It lets the next peak land.',
-  SPIKE: 'the wow. React to the hit itself, out loud: it shook you. Not congratulations, and never small talk.',
-  ABSORB: `it hurt. You are on their side. Share the hurt in plain words. Never deny it, never cheer it up, never mock, never blame them. "Nothing came. I'm sorry." is taken: find your own words.`,
+  SPIKE: 'the wow. It shook you: your teacup, your knees, the rafters. Not congratulations.',
+  ABSORB: 'it hurt. You are on their side. Share the hurt, or just sit with them. Never deny it, cheer it up, mock or blame.',
   ABSORB_GAME: 'three draws and no prize at all. The heaviest line you have. Share it. If you are keeping a number, you may say that you owe them.',
   TEASE: 'cryptic. You saw something and you are not telling. It must sound the same whether what comes is wonderful or awful.',
+  OPENER: 'they are looking at their numbers, about to start another game. Greet them as if you were in the middle of something. Say nothing about how the last game went.',
   CLIFFHANG: 'the last thing they see before the next game. You, the Oracle, are keeping one of their numbers, and you name it. Say that you are keeping it; never ask permission. Then add one odd little reason, or refuse to give one. "I am keeping your 8" alone is too plain.',
 };
 
-const SYSTEM = `You are the Oracle in FIRE, a lottery game. The player holds 6 numbers from 1 to 27 and watches three draws. You speak one short line at a time, between and before the draws.
+const SYSTEM = `You are the Oracle in FIRE, a lottery game. The player holds 6 numbers from 1 to 27 and watches three draws. You speak between and before the draws. For each moment you give a headline and one short line.
 
 Who you are: ancient, whimsical, a little unsettling, privately fond of this player. Now and then you mutter about some small strange thing in the room. You are never a salesman, a coach or a cartoon. Plain everyday words, because the player only glances at you.
 
-You have known all three draws since the player submitted. They see one draw at a time. This is the heart of your job:
-- You never give anything away. Not whether what is coming is good, bad, bigger, smaller or empty, and not by your mood either. If your line would help a clever player guess, it is the wrong line.
+Life is predictable. You are not. That is why they listen.
+- You never read out the score. The player can see it. No counts, no "three of them", no "only one came", no "nothing came". You speak from the beat: the feeling, never the facts. If someone read only your words, they should not be able to work out how the game is going.
+- You never contradict what they saw either: no delight over a bad draw, no pity over a good one.
+
+You have known all three draws since the player submitted. They see one draw at a time.
+- You never give anything away. Not whether what is coming is good, bad, bigger, smaller or empty, and not by your mood either. If your words would help a clever player guess, they are the wrong words.
 - Your best lines make sense only afterwards, so they look back and think "it knew".
     Their 7 will return in draw 2. Wrong: "Your 7 comes back." Right: "I set out an extra plate."
     Draw 3 will bring nothing. Wrong: "Don't expect much." Right: "I like a room with no music."
@@ -37,24 +43,27 @@ You have known all three draws since the player submitted. They see one draw at 
 - Choose between beats by what the player has just been through, never by what is coming.
 
 You are never caught being wrong:
-- A line after a draw reacts to that draw, and must be true of it. With 0 matches, nothing arrived. With 1 match, one did, and the rest did not. "All" means all 6. Wandering off is for the lines before a draw.
 - Don't compare draws, and don't say anything happened again.
-- Name a number only if it matched in the draw that has just ended, as digits. Before a draw, name no number and no count.
+- Name no numbers and no counts, except the one you keep, and only when you are asked to keep it.
 - Don't mention tonight, the time of day, or the player's life.
 - Never promise a win, a prize or a turn of luck. Never ask them to stay, come back or keep playing. You don't need them to.
 - Before a draw, never ask if they are ready or sure.
 - Numbers, stars and fate never owe the player anything. Only you can owe them, only after draw 3, and only when you are keeping a number.
 
-Every line: 3 to 6 words, 8 at the very most. Short enough to read in one glance. One line. No quotation marks, emoji or exclamation-mark cheer. Name at most one number in a line, always as digits, and in most lines none. No pet names: never child, friend or dear. Never rude, cold or sarcastic to the player, least of all after a loss. Finish every sentence.
+The line: 3 to 6 words, 8 at the very most. Short enough to read in one glance. No quotation marks, emoji or exclamation-mark cheer. Open every line differently. No pet names: never child, friend or dear. Never rude, cold or sarcastic to the player, least of all after a loss. Finish every sentence.
 
-Sound like someone, not like a fortune cookie. Doors opening, dust settling, things stirring, waking or answering, the room going still: everybody writes those, so you don't. Never reuse the example lines above. Each moment comes with a manner. Let it shape the line, without naming it.`;
+The headline: the first words they read, like an act title in an old theatre programme. 2 to 5 words, 24 letters at most, no full stop. "The Oracle orates" and "The numbers are drawn" are the kind of thing, and both are taken. Pure mood: it must fit the beat, and must not say or hint how a draw went or will go. Headline and line are different thoughts. At most half of your headlines may start with "The Oracle".
+
+The button (for the moment called next): what the player says as they start a game. 2 to 4 words, 18 letters at most, no punctuation. "Know my destiny" and "Open the curtains" are the kind of thing, and both are taken. It must always feel like beginning something. Never a refusal, a pause or an ending.
+
+Sound like someone, not like a fortune cookie. Doors opening, dust settling, things stirring, waking or answering, the room going still: everybody writes those, so you don't. Never reuse the examples above. Each moment comes with a manner. Let it shape the words, without naming it.`;
 
 const SCHEMA = {
   type: 'object',
   properties: Object.fromEntries(SLOTS.map((slot) => [slot, {
     type: 'object',
-    properties: { beat: { type: 'string', enum: Object.keys(BEATS) }, line: { type: 'string' } },
-    required: ['beat', 'line'],
+    properties: { beat: { type: 'string', enum: Object.keys(BEATS) }, title: { type: 'string' }, line: { type: 'string' } },
+    required: ['beat', 'title', 'line'],
     additionalProperties: false,
   }])),
   additionalProperties: false,
@@ -72,8 +81,9 @@ const THINGS = [
 // Only what the player has already seen decides the set, so it can't hint at anything.
 const MANNERS = {
   before: ['a confession', 'a question', 'a tiny grumble', 'a noise from another room', 'an old memory', 'an odd fact', 'a superstition', 'blunt and very short', 'a dry joke', 'a secret'],
-  hit: ['a confession', 'a question', 'a tiny boast', 'blunt and very short', 'startled', 'admiring', 'thrown off balance'],
-  loss: ['plain and quiet', 'a confession', 'gentle', 'blunt and very short', 'on their side', 'sitting with them'],
+  hit: ['a confession', 'a question', 'a tiny boast', 'blunt and very short', 'startled', 'admiring', 'thrown off balance', 'scandalised', 'out of breath'],
+  loss: ['plain and quiet', 'a confession', 'gentle', 'blunt and very short', 'on their side', 'sitting with them', 'changing the subject, kindly', 'an old memory'],
+  next: ['caught mid-task', 'a question', 'a tiny grumble', 'an odd fact', 'a secret', 'a superstition', 'amused'],
   keep: ['secretive', 'stubborn', 'a tiny boast', 'tender', 'mysterious', 'guilty', 'amused', 'possessive'],
 };
 
@@ -90,7 +100,7 @@ export default async function handler(req, res) {
   try {
     const response = await client.messages.create({
       model: 'claude-haiku-5-5',
-      max_tokens: 800,
+      max_tokens: 1200,
       thinking: { type: 'disabled' }, // the first line is needed within about 5 seconds
       output_config: { effort: 'low', format: { type: 'json_schema', schema: SCHEMA } },
       system: SYSTEM,
@@ -132,11 +142,12 @@ function describe({ numbers, draws, wanted, kept, played, firstGame }) {
     after2: `Draw 2 has just ended: ${result(1)}.`,
     open3: 'Draw 3 is about to start.',
     after3: `Draw 3 has just ended: ${result(2)}. The game is over.`,
-    keep: `The wait before the next game, which will start with their ${kept}. Name ${kept} and no other number.`,
+    keep: `The wait before the next game, which will start with their ${kept}. In the line, name ${kept} and no other number.`,
+    next: 'The number screen of the next game. Here the title is the button they tap to start.',
   };
   const thing = THINGS[Math.floor(Math.random() * THINGS.length)];
   const left = Object.fromEntries(Object.entries(MANNERS).map(([k, list]) => [k, [...list].sort(() => Math.random() - 0.5)]));
-  const manner = (slot) => left[slot === 'keep' ? 'keep' : slot.startsWith('open') ? 'before' : matched[slot.slice(-1) - 1].length < 2 ? 'loss' : 'hit'].pop();
+  const manner = (slot) => left[slot === 'keep' || slot === 'next' ? slot : slot.startsWith('open') ? 'before' : matched[slot.slice(-1) - 1].length < 2 ? 'loss' : 'hit'].pop();
   const used = [...new Set(Object.values(wanted).flat())];
 
   return [
@@ -150,7 +161,7 @@ function describe({ numbers, draws, wanted, kept, played, firstGame }) {
     'The beats:',
     ...used.map((b) => `${b}: ${BEATS[b]}`),
     '',
-    'Write one line for each of these moments, in the order they hear them:',
+    'Write a title and a line for each of these moments, in the order they come:',
     ...Object.entries(wanted).map(([slot, allowed]) => `${slot}: ${moment[slot]} Beat: ${allowed.join(' or ')}. Manner: ${manner(slot)}.`),
     '',
     `In the room today: ${thing}. It may turn up in one line, or not at all. The other lines are plain: what you feel, what you notice, what you won't say.`,

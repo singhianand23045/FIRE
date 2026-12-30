@@ -5,8 +5,8 @@
 // the beats that fit it, and the Oracle may pick one number to keep.
 // The Voice (engine/oracle-llm.js) writes a line for each moment.
 //
-//   open1  after1  open2  after2  open3  after3  keep
-//   draw 1 starts, draw 1 is over, … , then the wait before the next game
+//   open1  after1  open2  after2  open3  after3  keep  next
+//   draw 1 starts, draw 1 is over, … , the wait before the next game, its number screen
 //
 // Nothing here changes a player's chance of winning: that is only
 // CONFIG.BOOST_ODDS (first game) and engine/adapt.js (every later draw).
@@ -68,6 +68,7 @@ function directBeats(counts, { firstGame, kept, played }) {
   });
 
   if (kept) beats.keep = ['CLIFFHANG'];
+  beats.next = ['OPENER'];
   return beats;
 }
 

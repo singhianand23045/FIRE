@@ -6,7 +6,10 @@
 // it gives away what is coming, or the player can catch it being false.
 // ─────────────────────────────────────────────────────────────
 
-const COUNT = { two: 2, three: 3, four: 4, five: 5, six: 6 };
+const COUNT = /\b(two|three|four|five|six)\b/i;
+// "Only one came." "Nothing landed." The player can see that, and a recap makes the Oracle predictable.
+const SCORE = /\b(one|nothing|none|all|every|the rest|the lot|both)\b[^.?!]{0,18}\b(came|come|land\w*|arriv\w*|answer\w*|stay\w*|hit|home|through|fell|did|reached|gone)\b|^(nothing|only one|just one|one)\b/i;
+const REFUSAL = /\b(no|not|never|stop|wait|later|leave|don't|quit|close|end|exit|skip|back)\b/i; // a button has to mean "start"
 const BALLS = /\b(seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty\w*|thirty\w*|hundred|thousand|million)\b/i;
 const OUTCOME = /\b(wins?|winn\w*|won(?!')|lose|loses|losing|loss\w*|nothing|empty|big\w*|better|best|worse|worst|good|great|bad|match\w*|jackpot\w*|luck\w*|gold\w*|rich\w*|fortune\w*|reward\w*|prize\w*|cash|money|more)\b/i;
 const FUTURE = /\b(next|coming|comes|soon|ahead|tomorrow|will|shall|expect\w*|await\w*|brace|prepare|about to|going to|gonna|wait for)\b|'ll\b/i;
@@ -29,8 +32,8 @@ export function whyNot(text, slot, plan) {
 
   const line = text.replace(/’/g, "'");
   const draw = Number(slot.slice(-1)) || 3; // open2 → 2, after3 → 3, keep → 3
-  const opening = slot.startsWith('open');
-  const count = opening || slot === 'keep' ? null : plan.counts[draw - 1];
+  const opening = slot.startsWith('open') || slot === 'next';
+  const count = slot.startsWith('after') ? plan.counts[draw - 1] : null;
 
   // ── Numbers: only what this draw has already shown ──
   const digits = (line.match(/\d+/g) || []).map(Number);
@@ -40,10 +43,7 @@ export function whyNot(text, slot, plan) {
       || /\b(with you|again|once|shall|should|may I|can I|why (did|would|do) I)\b/i.test(line)) return "doesn't say that the Oracle keeps it";
   } else if (digits.some((n) => opening || !plan.matched[draw - 1].includes(n))) return 'names a number the player has not matched';
   if (BALLS.test(line)) return 'spells out a number';
-  const counted = line.replace(/\bof six\b/gi, '').replace(/\bthree draws\b/gi, slot === 'after3' ? '' : '$&'); // true, whatever matched
-  for (const [word, n] of Object.entries(COUNT)) {
-    if (new RegExp(`\\b${word}\\b`, 'i').test(counted) && n !== count) return `says "${word}"`;
-  }
+  if (COUNT.test(slot === 'after3' ? line.replace(/\bthree draws\b/gi, '') : line) || (count !== null && SCORE.test(line))) return 'reads out the score';
 
   // ── Leaks ──
   if (FUTURE.test(line) && OUTCOME.test(line)) return 'says what is coming';
@@ -67,5 +67,20 @@ export function whyNot(text, slot, plan) {
     // Only the Oracle can owe, only when the game is over, and only if it then pays by keeping a number.
     if (!/\b(I owe|my debt)\b/i.test(line) || slot !== 'after3' || !plan.kept) return 'owes what it cannot pay';
   }
+  return null;
+}
+
+// Headlines and buttons. Read by everyone, so the strictest rule: mood only, whatever the moment.
+export function whyNotTitle(text, isButton = false) {
+  if (typeof text !== 'string' || !text.trim()) return 'empty';
+  const line = text.replace(/’/g, "'").trim(), long = isButton ? 20 : 26;
+  if (!/^[a-z ,'-]+$/i.test(line)) return 'odd characters';
+  if (line.length > long || words(line) > 5 || words(line) < 2) return 'wrong length';
+  for (const [why, rule] of [['counts', COUNT], ['spells out a number', BALLS], ['says how it is going', OUTCOME], ['promises something', PROMISE], ['sounds like a warning', WARNING], ['names a time of day', CLOCK], ['pet name', PET_NAME], ['asks the player to stay', BEGGING]]) {
+    if (rule.test(line)) return why;
+  }
+  if (FUTURE.test(line.replace(/\bcomes\b/gi, ''))) return 'says what is coming';
+  if (/\b(again|owe[sd]?|debts?|score|wins?|hits?|miss\w*)\b/i.test(line)) return 'says how it is going';
+  if (isButton && REFUSAL.test(line)) return 'does not say start';
   return null;
 }

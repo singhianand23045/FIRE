@@ -103,6 +103,7 @@ export const CONFIG = {
     },
     LULL_ODDS: { afterHit: 0.6, otherwise: 0.3 }, // calm before a draw; the rest of the time it's tense
     SILENCE_ODDS: 0.15,     // before draws 2 and 3, once a game at most
+    CALL_ODDS: 0.6,         // chance that a match during a draw gets a word from the Oracle
     KEEP_ODDS: 0.5,         // the Oracle keeps a number: always in the first game, this often later
     KEEP_REVEAL_MS: 700,    // between-games screen: a beat before the kept ball lights up
   },

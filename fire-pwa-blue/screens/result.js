@@ -19,7 +19,7 @@ import { syncPayoutToFirebase } from '../core/firebase.js';
 import { getDeviceId } from '../core/device.js';
 import { attachDevTrigger } from './devmode.js';
 import { getAdaptiveResultParams } from '../engine/adapt.js';
-import { oracleLine } from '../engine/oracle-llm.js';
+import { oracleLine, betweenGames } from '../engine/oracle-llm.js';
 import { snapshotLastGame } from '../engine/declaration.js';
 import { recordFeverDraw } from '../engine/fever.js';
 import {
@@ -430,8 +430,8 @@ export function initResult() {
       // ── The Oracle's line for this draw (null in FEVER, or with the layer off) ──
       const line = feverOwns ? null : oracleLine(`after${state.gameDrawIndex}`);
 
-      // ── Tier label ──────────────────────────────────────
-      tierLabelEl.textContent = TIER_LABELS[tier] || 'The Oracle Speaks';
+      // ── Headline ────────────────────────────────────────
+      tierLabelEl.textContent = line ? line.title : TIER_LABELS[tier] || 'The Oracle Speaks';
 
       // ── Score number ────────────────────────────────────
       scoreEl.textContent = matchCount;
@@ -509,7 +509,8 @@ export function initResult() {
         // remains visible above for users who want to fill their soul profile,
         // but we don't block binge-play on it.
         let countdownValue = adaptParams.newGameCountdownSecs;
-        const _fmtCountdown = (n) => `NEXT IN ${n}...`;
+        const countdownLabel = line ? betweenGames().countdown.toUpperCase() : 'NEXT IN {N}...';
+        const _fmtCountdown = (n) => countdownLabel.replace('{N}', n);
         againBtn.textContent = _fmtCountdown(countdownValue);
 
         const _tickCountdown = () => {

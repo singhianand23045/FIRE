@@ -15,7 +15,7 @@ import { QUOTES_OPENING } from '../data/quotes.js';
 import { canPlay, startGame, earnEntries } from '../engine/economy.js';
 import { CONFIG } from '../config.js';
 import { planGame, withKept } from '../engine/game-plan.js';
-import { askOracle } from '../engine/oracle-llm.js';
+import { askOracle, numberScreenWords } from '../engine/oracle-llm.js';
 import { isFeverLive } from '../engine/fever.js';
 import { feverNumbers, feverTap } from '../components/fever.js';
 
@@ -290,6 +290,8 @@ export function initFirstReveal() {
   const _ballRefs = [];
   let _numbers = [];
 
+  let _btnLabel = 'REVEAL MY FATE'; // a new one every game
+
   function validateNumbers() {
     const isUnique = new Set(_numbers).size === _numbers.length;
     if (!isUnique) {
@@ -304,7 +306,7 @@ export function initFirstReveal() {
         btn.classList.remove('reveal-btn--disabled');
         noEntriesMsg.style.display = 'none';
       }
-      btn.innerHTML = `<div class="reveal-btn__glow"></div>REVEAL MY FATE`;
+      btn.innerHTML = `<div class="reveal-btn__glow"></div>${_btnLabel}`;
       updateState({ currentNumbers: _numbers });
     }
   }
@@ -336,7 +338,10 @@ export function initFirstReveal() {
         noEntriesMsg.style.display = 'none';
       }
 
-      quote.innerHTML = pickQuote().replace('\n', '<br>');
+      const words = numberScreenWords(); // null in FEVER, or with the Oracle layer off
+      quote.innerHTML = words?.text || pickQuote().replace('\n', '<br>');
+      _btnLabel = (words?.title || 'Reveal my fate').toUpperCase();
+      btn.innerHTML = `<div class="reveal-btn__glow"></div>${_btnLabel}`;
 
       // FEVER: how many games are left comes first
       const feverLine = feverNumbers();

@@ -24,7 +24,7 @@ import { whisper } from '../components/toast.js';
 import { CONFIG } from '../config.js';
 import { evt_drawResult } from '../core/analytics.js';
 import { plannedDraw } from '../engine/game-plan.js';
-import { oracleLine } from '../engine/oracle-llm.js';
+import { oracleLine, matchCall } from '../engine/oracle-llm.js';
 import { runSpinDraw } from './reveal-spin.js';
 import { feverDraw, feverMatch } from '../components/fever.js';
 
@@ -97,7 +97,7 @@ export function initReveal() {
       const nearMiss = computeNearMisses(numbers, drawn);
       feverDraw(gameDrawIdx, score.matchCount);
 
-      // One Oracle line per draw. It stays until the first match, or all the way if nothing matches.
+      // One headline and one Oracle line per draw. Some matches get a word of their own.
       const line = oracleLine(`open${gameDrawIdx}`);
       const silent = line?.beat === 'SILENCE'; // no words at all: light, sound and touch carry the draw
 
@@ -177,7 +177,7 @@ export function initReveal() {
       */
 
       // ── Header and the Oracle's line ──────────────────
-      headerEl.textContent = silent ? '\u00a0' : 'The Oracle Speaks';
+      headerEl.textContent = line ? (line.title || '\u00a0') : 'The Oracle Speaks';
       whisperEl.textContent = line ? line.text : pickUnique(
         pickAdaptivePool(WHISPERS_OPENING, WHISPERS_OPENING_PASSIVE, WHISPERS_OPENING_ACTIVE),
         'opening',
@@ -235,9 +235,8 @@ export function initReveal() {
 
           const pool = MATCH_WHISPER_POOLS[matchCountSoFar];
           if (pool && !silent) {
-            setTimeout(() => {
-              whisperEl.textContent = pickUnique(pool, `match_${matchCountSoFar}`);
-            }, 400);
+            const words = line ? matchCall() : pickUnique(pool, `match_${matchCountSoFar}`);
+            if (words) setTimeout(() => { whisperEl.textContent = words; }, 400);
           }
 
         } else {

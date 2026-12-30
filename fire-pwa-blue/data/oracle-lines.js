@@ -146,3 +146,40 @@ export const ORACLE_LINES = {
     "I've hidden your {n}. It's mine now.",
   ],
 };
+
+// ── Headlines ────────────────────────────────────────────────
+// The first words read on every screen, like act titles in an old theatre.
+// They set the mood of the beat and never say how the game is going.
+export const ORACLE_TITLES = {
+  HOOK: ['The numbers are drawn', 'The Oracle orates', 'A curtain stirs', 'The lamps are lit', 'The Oracle leans in', 'Something has begun', 'The house goes quiet', 'The wheel remembers', 'The Oracle looks up', 'Ink meets paper'],
+  OPENER: ['The Oracle returns', 'The lamps burn low', 'The table is set', 'The numbers stretch', 'A chair is pulled out', 'The Oracle hums', 'The door is unlocked', 'The stars shuffle', 'The Oracle turns a page', 'Old song, new key'],
+  ESCALATE: ['The floor trembles', 'The Oracle stands up', 'The candles lean', 'The drums find a pulse', 'The air thickens', 'The Oracle holds tight', 'The wind picks up', 'The room tilts', 'The bells grow restless', 'The walls listen'],
+  LULL: ['The Oracle pours tea', 'A cat crosses the room', 'The tide goes out', 'The Oracle hums softly', 'Dust in the light', 'The moon takes a seat', 'The clock forgets', 'The Oracle blinks', 'Snow on the sill', 'The river slows'],
+  SPIKE: ['The roof comes off', 'The Oracle gasps', 'The bells break loose', 'The sky turns its head', 'The Oracle drops its cup', 'Every lamp at once', 'The Oracle is speechless', 'The walls sing', 'Thunder, indoors', 'The Oracle forgets itself'],
+  TEASE: ['The Oracle saw something', 'A key turns', 'The Oracle looks twice', 'A whisper in the wall', 'The curtain twitches', 'The Oracle says less', 'A footstep upstairs', 'The Oracle raises a brow', 'The mirror fogs', 'The Oracle hides a page'],
+  ABSORB: ['The Oracle bows its head', 'A cold draft', 'The Oracle sits by you', 'The lamp flickers', 'The Oracle sighs', 'Rain on the roof', 'The Oracle speaks low', 'A string snaps', 'The embers sulk', 'The Oracle looks away'],
+  ABSORB_GAME: ['The Oracle keeps vigil', 'The long way home', 'The Oracle remembers', 'A hard wind', 'The Oracle is silent', 'The candle goes out', 'Ashes and ink', 'The Oracle takes your hand', 'Salt in the tea', 'The Oracle grieves'],
+  CLIFFHANG: ['Unfinished business', 'The Oracle hesitates', 'A door left ajar', 'The Oracle hides a smile', 'Not quite the end', 'The Oracle has a secret', 'Something stays behind', 'The Oracle closes a fist', 'The ink is still wet', 'A thread left loose'],
+};
+
+// ── Buttons ──────────────────────────────────────────────────
+// The player's own words as they start a game
+export const ORACLE_BUTTONS = [
+  'Know my destiny', 'Open the curtains', 'Reveal my fate', 'Light the lamps', 'Turn the key', 'Wake the numbers', 'Ask the stars', 'Speak, Oracle',
+  'Ring the bell', 'Lift the veil', 'Turn the page', 'Show me the sky', 'Cast the bones', 'Let them fall', 'Set them loose', 'Break the seal',
+  'Stir the waters', 'Read my stars', 'Spin the heavens', 'Tell me everything', 'Knock on the door', 'Call the numbers', 'Follow the thread', 'Start the music',
+];
+
+// The button that counts down to the next game
+export const ORACLE_COUNTDOWNS = [
+  'Next in {n}...', 'Curtain in {n}...', 'Doors open in {n}...', 'The bell rings in {n}...', 'Moonrise in {n}...', 'The lamps light in {n}...',
+  'The wheel turns in {n}...', 'The Oracle wakes in {n}...', 'Music in {n}...', 'The veil lifts in {n}...',
+];
+
+// ── While the balls fall ─────────────────────────────────────
+// Said on some matches and not on others. Never the count: the player can see that.
+export const ORACLE_CALLS = [
+  'There.', 'Oh.', 'Hush.', 'Listen.', 'Did you hear that?', 'The veil recognises you.', 'A shape forms…', 'The numbers know your name.', 'Mm.',
+  'Hold still.', 'Well, well.', 'The lamp just jumped.', "I felt that.", 'Yes. That.', 'Look at it glow.', 'Somebody whistled.', "Don't move.",
+  'The Oracle burns brighter.', 'Ha.', 'A bell, far off.', 'Quick, before it cools.', 'It knew where to go.', 'The floor hummed.', 'I saw that.',
+];

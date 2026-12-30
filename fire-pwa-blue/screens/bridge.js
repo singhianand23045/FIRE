@@ -14,7 +14,7 @@ import { getState, updateState } from '../core/state.js';
 import { chooseDeclaration, executeDeclaration } from '../engine/declaration.js';
 import { classifyEngagement } from '../engine/adapt.js';
 import { withKept } from '../engine/game-plan.js';
-import { oracleLine } from '../engine/oracle-llm.js';
+import { oracleLine, betweenGames } from '../engine/oracle-llm.js';
 import { isFeverLive } from '../engine/fever.js';
 import { BRIDGE_LABELS } from '../data/quotes.js';
 import { CONFIG } from '../config.js';
@@ -141,6 +141,7 @@ export function initBridge() {
       const { kind, line } = chooseDeclaration(state);
       const cliffhanger = oracleLine('keep');
       const kept = cliffhanger ? state.gamePlan.kept : null;
+      if (CONFIG.ORACLE.ENABLED && !isFeverLive()) headerEl.textContent = cliffhanger ? cliffhanger.title : betweenGames().title;
       const nextNumbers = withKept(executeDeclaration(kind, state), kept);
 
       updateState({

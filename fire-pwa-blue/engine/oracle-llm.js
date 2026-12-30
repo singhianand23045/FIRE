@@ -8,8 +8,9 @@
 import { CONFIG } from '../config.js';
 import { getState, updateState } from '../core/state.js';
 import { secureRandom } from './draw.js';
-import { whyNot } from './oracle-checks.js';
-import { ORACLE_LINES } from '../data/oracle-lines.js';
+import { isFeverLive } from './fever.js';
+import { whyNot, whyNotTitle } from './oracle-checks.js';
+import { ORACLE_LINES, ORACLE_TITLES, ORACLE_BUTTONS, ORACLE_COUNTDOWNS, ORACLE_CALLS } from '../data/oracle-lines.js';
 
 const active = () => {
   const plan = getState().gamePlan;
@@ -43,49 +44,81 @@ export function askOracle() {
     .catch((err) => { if (CONFIG.DEBUG) console.warn('[FIRE][Voice] No LLM lines this game:', err.message); });
 }
 
-// Keep the lines that fit their moment and pass every check.
+// Keep what fits its moment and passes every check. A line and its headline stand or fall separately.
 export function screenLines(lines, plan, alreadySaid = () => false, onRefuse = null) {
   const out = {}, used = new Set();
   for (const [slot, allowed] of Object.entries(plan.beats)) {
-    const { beat, line } = lines?.[slot] || {};
-    if (!line || allowed[0] === 'SILENCE' || slot === 'open1') continue;
-    const text = String(line).trim();
-    const why = !allowed.includes(beat) ? `wrong beat ${beat}` : used.has(text) || alreadySaid(text) ? 'said before' : whyNot(text, slot, plan);
-    if (why) {
-      onRefuse?.(slot, text, why);
-      if (CONFIG.DEBUG) console.log(`[FIRE][Voice] Refused for ${slot}: "${text}" (${why})`);
-      continue;
-    }
-    used.add(text);
-    out[slot] = { beat, text };
+    const { beat, line, title } = lines?.[slot] || {};
+    if (!beat || allowed[0] === 'SILENCE' || slot === 'open1') continue;
+    const keep = (kind, raw, check) => {
+      const text = String(raw ?? '').trim();
+      const why = !allowed.includes(beat) ? `wrong beat ${beat}` : used.has(text) || alreadySaid(text) ? 'said before' : check(text);
+      if (!why) { used.add(text); return text; }
+      onRefuse?.(`${slot} ${kind}`, text, why);
+      if (CONFIG.DEBUG) console.log(`[FIRE][Voice] Refused for ${slot} ${kind}: "${text}" (${why})`);
+      return undefined;
+    };
+    out[slot] = {
+      beat: allowed.includes(beat) ? beat : undefined,
+      text: keep('line', line, (t) => whyNot(t, slot, plan)),
+      title: keep(slot === 'next' ? 'button' : 'title', title, (t) => whyNotTitle(t, slot === 'next')),
+    };
   }
   return out;
 }
 
-export function writtenLine(beat, slot, plan, alreadySaid = () => false) {
-  const pool = ORACLE_LINES[beat].map((l) => l.replace('{n}', plan.kept)).filter((l) => !whyNot(l, slot, plan));
-  const fresh = pool.filter((l) => !alreadySaid(l));
-  const from = fresh.length ? fresh : pool;
+const pickFresh = (pool, alreadySaid) => {
+  const fresh = pool.filter((l) => !alreadySaid(l)), from = fresh.length ? fresh : pool;
   return from[Math.floor(secureRandom() * from.length)];
+};
+export const writtenLine = (beat, slot, plan, alreadySaid = () => false) =>
+  pickFresh(ORACLE_LINES[beat].map((l) => l.replace('{n}', plan.kept)).filter((l) => !whyNot(l, slot, plan)), alreadySaid);
+
+function remember(...texts) {
+  updateState({ oracleSaid: [...(getState().oracleSaid || []), ...texts.filter(Boolean)].slice(-120) });
 }
 
-// ── The line for a moment ────────────────────────────────────
-// { beat, text } — text is '' for SILENCE.
-// null when the Oracle layer is off, FEVER is running, or this moment has no line.
+// ── The words for a moment ───────────────────────────────────
+// { beat, text, title } — all empty for SILENCE.
+// null when the Oracle layer is off, FEVER is running, or this moment has no words.
 export function oracleLine(slot) {
   const plan = active(), allowed = plan?.beats[slot];
   if (!allowed) return null;
   if (plan.said[slot]) return plan.said[slot];
 
-  let line = plan.lines[slot];
-  if (allowed[0] === 'SILENCE') line = { beat: 'SILENCE', text: '' };
-  else if (!line) {
-    const beat = allowed[Math.floor(secureRandom() * allowed.length)];
-    line = { beat, text: writtenLine(beat, slot, plan, heard) };
-  }
-  updateState({
-    gamePlan: { ...plan, said: { ...plan.said, [slot]: line } },
-    oracleSaid: line.text ? [...(getState().oracleSaid || []), line.text].slice(-60) : getState().oracleSaid,
-  });
+  const llm = plan.lines[slot] || {};
+  const beat = llm.beat || allowed[Math.floor(secureRandom() * allowed.length)];
+  const line = beat === 'SILENCE' ? { beat, text: '', title: '' } : {
+    beat,
+    text: llm.text || writtenLine(beat, slot, plan, heard),
+    title: llm.title || pickFresh(slot === 'next' ? ORACLE_BUTTONS : ORACLE_TITLES[beat], heard),
+  };
+  updateState({ gamePlan: { ...plan, said: { ...plan.said, [slot]: line } } });
+  remember(line.text, line.title);
   return line;
+}
+
+// ── Words that belong to no single moment ────────────────────
+// The greeting and the button on the number screen. The last game's request wrote them.
+export function numberScreenWords() {
+  if (!CONFIG.ORACLE.ENABLED || isFeverLive()) return null;
+  const { gamePlan, gameActive, gameDrawIndex } = getState();
+  const words = gamePlan && !gameActive && gameDrawIndex >= 3 ? oracleLine('next') : null;
+  if (words) return words;
+  const title = pickFresh(ORACLE_BUTTONS, heard);
+  remember(title);
+  return { text: null, title };
+}
+
+// Said on some matches. null means: leave the line that is there.
+export function matchCall() {
+  if (secureRandom() >= CONFIG.ORACLE.CALL_ODDS) return null;
+  const call = pickFresh(ORACLE_CALLS, heard);
+  remember(call);
+  return call;
+}
+
+export function betweenGames() { // the headline when no number is kept, and the countdown button
+  const title = pickFresh(ORACLE_TITLES.CLIFFHANG, heard), countdown = pickFresh(ORACLE_COUNTDOWNS, heard);
+  return { title, countdown };
 }
