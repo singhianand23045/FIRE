@@ -10,7 +10,7 @@ import { getState, updateState } from '../core/state.js';
 import { secureRandom } from './draw.js';
 import { isFeverLive } from './fever.js';
 import { whyNot, whyNotTitle } from './oracle-checks.js';
-import { ORACLE_LINES, ORACLE_TITLES, ORACLE_BUTTONS, ORACLE_COUNTDOWNS, ORACLE_CALLS } from '../data/oracle-lines.js';
+import { ORACLE_LINES, ORACLE_TITLES, ORACLE_BUTTONS, ORACLE_COUNTDOWNS, ORACLE_INVITES, ORACLE_CALLS } from '../data/oracle-lines.js';
 
 const active = () => {
   const plan = getState().gamePlan;
@@ -124,7 +124,8 @@ export function matchCall() {
   return call;
 }
 
-export function betweenGames() { // the headline when no number is kept, and the countdown button
-  const title = pickFresh(ORACLE_TITLES.CLIFFHANG, heard), countdown = pickFresh(ORACLE_COUNTDOWNS, heard);
-  return { title, countdown };
-}
+// Words around the end of a game that have no line of their own. Each call picks one it hasn't used lately.
+const around = (pool) => () => { const words = pickFresh(pool, heard); remember(words); return words; };
+export const bridgeTitle = around(ORACLE_TITLES.CLIFFHANG); // when no number is kept
+export const countdownLabel = around(ORACLE_COUNTDOWNS);
+export const ritualInvite = around(ORACLE_INVITES);

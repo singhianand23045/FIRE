@@ -172,11 +172,14 @@ export const ORACLE_BUTTONS = [
   'Uncover the unseen', 'Pull the dark aside', 'Face the unknown', 'Hear the prophecy', 'Read the signs', 'Set it in motion', 'Unlock the night', 'Summon the numbers',
 ];
 
-// The button that counts down to the next game
+// The button that counts down to the next game: 20 letters at most, or it overflows
 export const ORACLE_COUNTDOWNS = [
-  'Next in {n}...', 'Curtain in {n}...', 'Doors open in {n}...', 'The bell rings in {n}...', 'Moonrise in {n}...', 'The lamps light in {n}...',
-  'The wheel turns in {n}...', 'The Oracle wakes in {n}...', 'Music in {n}...', 'The veil lifts in {n}...',
+  'Next in {n}...', 'Curtain in {n}...', 'Doors open in {n}...', 'Bell rings in {n}...', 'Moonrise in {n}...', 'Lamps light in {n}...',
+  'Wheel turns in {n}...', 'Music in {n}...', 'Veil lifts in {n}...', 'Stars turn in {n}...',
 ];
+
+// The button that opens the ritual, where the Oracle gets to know the player
+export const ORACLE_INVITES = ['The Oracle awaits', 'Meet the Oracle', 'Let the Oracle in', 'Tell it who I am', 'Step closer', 'Be known', 'Sit with the Oracle', 'Give it my name'];
 
 // ── While the balls fall ─────────────────────────────────────
 // Said on some matches and not on others. Never the count: the player can see that.

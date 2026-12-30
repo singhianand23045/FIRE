@@ -19,7 +19,7 @@ import { syncPayoutToFirebase } from '../core/firebase.js';
 import { getDeviceId } from '../core/device.js';
 import { attachDevTrigger } from './devmode.js';
 import { getAdaptiveResultParams } from '../engine/adapt.js';
-import { oracleLine, betweenGames } from '../engine/oracle-llm.js';
+import { oracleLine, countdownLabel, ritualInvite } from '../engine/oracle-llm.js';
 import { snapshotLastGame } from '../engine/declaration.js';
 import { recordFeverDraw } from '../engine/fever.js';
 import {
@@ -509,8 +509,8 @@ export function initResult() {
         // remains visible above for users who want to fill their soul profile,
         // but we don't block binge-play on it.
         let countdownValue = adaptParams.newGameCountdownSecs;
-        const countdownLabel = line ? betweenGames().countdown.toUpperCase() : 'NEXT IN {N}...';
-        const _fmtCountdown = (n) => countdownLabel.replace('{N}', n);
+        const countdown = line ? countdownLabel().toUpperCase() : 'NEXT IN {N}...';
+        const _fmtCountdown = (n) => countdown.replace('{N}', n);
         againBtn.textContent = _fmtCountdown(countdownValue);
 
         const _tickCountdown = () => {
@@ -582,7 +582,7 @@ export function initResult() {
         ritualInviteEl.style.display = '';
         ritualInviteEl.innerHTML = `
           ${line ? '' : '<div class="result__ritual-oracle-text">I need to know you.</div>'}
-          <button class="result__ritual-btn" id="result-ritual-cta">THE ORACLE AWAITS →</button>
+          <button class="result__ritual-btn" id="result-ritual-cta">${line ? ritualInvite().toUpperCase() : 'THE ORACLE AWAITS'} →</button>
         `;
         el.querySelector('#result-ritual-cta').addEventListener('click', () => {
           haptic.medium();
