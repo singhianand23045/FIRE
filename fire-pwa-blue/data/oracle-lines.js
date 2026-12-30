@@ -141,8 +141,8 @@ export const ORACLE_LINES = {
     'Your {n} is still warm. Mine now.',
     'I put your {n} in my pocket.',
     'The {n} told me something. It stays.',
-    'Everyone else may leave. Not {n}.',
-    "{n} isn't finished.",
+    'Everyone else may leave. {n} stays.',
+    'I say when {n} is finished.',
     "I've hidden your {n}. Come and see.",
   ],
 };
