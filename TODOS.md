@@ -36,7 +36,7 @@ Player-picked "warm ball" numbers currently lose their amber identity at game bo
 
 ### Draw progress dots on reveal screen
 Small dots that lit up one-by-one as each draw ball was revealed — a visual "3/5" style progress indicator during the draw animation.
-- **Status:** Block-commented out in `fire-pwa-blue/screens/reveal.js:187-196`.
+- **Status:** Block-commented out in `fire-pwa-blue/screens/reveal.js` (search for "Render progress dots").
 - **Why hidden:** Shipped commented out by dyad (commits `08be908`, `1b2dfb0`, 2026-04-11/12) — felt redundant with the ball-by-ball animation itself.
 - **Revival path:** Delete the `/* */` wrapping the `progressEl.innerHTML` block.
 

@@ -52,6 +52,9 @@ fire-pwa-blue/
 ├── engine/                  # Game logic (pure functions, no DOM)
 │   ├── draw.js              # RNG, boosted draws, scoring, near-miss calculation
 │   ├── oracle.js            # Numerology: zodiac, elements, weighted number generation
+│   ├── game-plan.js         # The Director: all three draws and a beat for each moment, at submit
+│   ├── oracle-llm.js        # The Voice: asks the LLM (api/oracle.js) for the words, once per game
+│   ├── oracle-checks.js     # What the Oracle may not say: leaks, score recaps, false claims
 │   ├── economy.js           # Entries, money, prize table, game lifecycle
 │   ├── streak.js            # Daily check-in streaks, hat-trick detection
 │   └── audio.js             # Web Audio API synthesized tones (no .mp3 files)
@@ -72,7 +75,8 @@ fire-pwa-blue/
 │   └── toast.js             # Queued "Oracle whisper" toasts at screen bottom
 │
 ├── data/
-│   └── quotes.js            # All Oracle text: opening quotes, whispers, result messages
+│   ├── oracle-lines.js      # The Oracle's pre-written lines, headlines and buttons, by beat
+│   └── quotes.js            # Older static text: opening quotes, FEVER, and the fallback when ORACLE is off
 │
 ├── styles/
 │   ├── tokens.css           # Design tokens (colors, fonts, spacing, borders)
@@ -270,14 +274,24 @@ All randomness uses `crypto.getRandomValues()` (not `Math.random()`).
 
 - **`normalDraw()`** — Fisher-Yates shuffle of [1..27], take first 6, sort.
 - **`boostedDraw(playerNumbers, drawIndex)`** — First 3 draws use boosted RNG:
-  - Draw 1: 90% chance of 3+ matches
-  - Draw 2: 70% chance of 3+ matches
-  - Draw 3: 50% chance of 3+ matches
+  - Draw 1: 70% chance of 3+ matches
+  - Draw 2: 50% chance of 3+ matches
+  - Draw 3: 90% chance of 3+ matches
   - When boosted: weighted choice of match count (50% get 3, 30% get 4, 14% get 5, 6% get 6)
   - Constructs a draw that contains exactly N of the player's numbers + random fillers
 - **`oraclePick(soulProfile)`** — Generates player's 6 numbers. If Soul Profile exists, uses weighted random (numbers with higher weights are more likely). Otherwise, pure random.
 - **`scoreDraw(playerNums, drawnNums, streakCount, multiplier)`** — Returns `{ matchCount, entries, isWin, tier }`. Win = 3+ matches. Tiers: gathering (0-2), building (2), triple (3), blazes (4+).
 - **`computeNearMisses(playerNums, drawnNums)`** — For each unmatched player number, finds the closest drawn number. Used for "almost!" animations. Proximity: very_close (1-3), close (4-8), miss (9+).
+
+### `engine/game-plan.js`, `engine/oracle-llm.js`, `api/oracle.js` — The Director and the Voice
+
+When the player submits, `planGame()` makes all three draws and picks the beats that fit each moment (HOOK, ESCALATE, LULL, SPIKE, ABSORB, TEASE, SILENCE, CLIFFHANG). One LLM request then writes a headline and a line for each moment, plus the next game's button and greeting. The game never waits: anything late or refused is replaced from `data/oracle-lines.js`.
+
+- The Oracle knows every draw and must never give one away. Its words never recap the score.
+- After the first game, and half the time later, it keeps one of the player's numbers. The next game really starts with it.
+- A new player's first draw keeps the original headlines and button (`ORACLE.FIRST_DRAW_ORIGINAL`).
+- It stays quiet while FEVER runs, and never changes a player's chance of winning.
+- Needs `ANTHROPIC_API_KEY` in Vercel.
 
 ### `engine/economy.js` — Economy System
 
@@ -424,7 +438,7 @@ Queued, non-overlapping toasts at screen bottom. Used for Oracle commentary duri
 - Generates 6 numbers via `oraclePick(soulProfile)` — weighted if ritual done, random if not
 - Stores numbers in state as `currentNumbers`
 - **Top-up grant:** If entries < 30, automatically grants +100 entries
-- REVEAL MY FATE button → unlocks audio (iOS), starts game (deducts 30 entries), navigates to `reveal`
+- Start button (REVEAL MY FATE before the first draw, new words every game after) → unlocks audio (iOS), starts game (deducts 30 entries), plans all three draws, navigates to `reveal`
 - Shows profile link if ritual complete (tap → soul-profile view-only)
 
 ### `screens/reveal.js` — Draw Animation
@@ -439,14 +453,15 @@ Queued, non-overlapping toasts at screen bottom. Used for Oracle commentary duri
 - At 8.2s: records draw, stops ambient, navigates to `result`
 
 ### `screens/result.js` — Result Screen
-- Shows tier label, match count, prize
+- Shows the Oracle's headline and line, match count, prize
 - Applies economy prize (`applyDrawPrize`)
 - Processes draw streak (hat-trick detection)
 - **Draws 1 & 2:** Shows progress dots (DRAW 1 OF 3), auto-advances to next `reveal` after 3s
 - **Draw 3:** Shows game summary table (all 3 draws), celebration line, NEW GAME button
 - Confetti particles on wins (25-60 particles based on tier)
 - Ritual invitation appears after draw 3 if `ritualTriggered && !ritualComplete`
-- Near-miss text shown between draws
+- Near-miss text shown between draws only in FEVER, or with the Oracle layer off
+- The cash form closes itself 2s after submit, so the between-games screen is what the player sees last
 
 ### `screens/ritual.js` — Soul Ritual (7 Questions)
 - Card-based UI (slides in from right, exits to left)
@@ -638,7 +653,10 @@ All visual constants as CSS custom properties:
 | `DRAW_POOL_SIZE` | `27` | Numbers 1–27 |
 | `DRAW_PICK_COUNT` | `6` | 6 numbers per draw |
 | `BOOSTED_DRAWS` | `3` | First 3 draws use boosted RNG |
-| `BOOST_ODDS` | `[0.90, 0.70, 0.50]` | Boost probability per draw |
+| `BOOST_ODDS` | `[0.70, 0.50, 0.90]` | Boost probability per draw |
+| `ORACLE` | `{...}` | The Director and the Voice. `ENABLED: false` goes back to the static lines |
+| `BRIDGE_TAP_AFTER_MS` | `3000` | Between games, a tap goes straight on after this long (0 = off) |
+| `CLAIM_CLOSE_MS` | `2000` | The cash form closes itself this long after submit (0 = off) |
 | `STARTING_ENTRIES` | `100` | Top-up grant when entries < game cost |
 | `ENTRIES_PER_DRAW` | `10` | Cost per individual draw |
 | `ENTRIES_PER_GAME` | `30` | Cost per 3-draw game |
